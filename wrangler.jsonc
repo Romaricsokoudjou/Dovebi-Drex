@@ -8,5 +8,13 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // Validation des points après livraison et clôture hebdomadaire (lundi 00 h UTC)
   "triggers": { "crons": ["*/15 * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Réglages publics (les clés secrètes restent dans Cloudflare → Settings → Variables and Secrets)
+  "keep_vars": true,
+  "vars": {
+    "APP_URL": "https://dolvebi-drex.tonymc522.workers.dev",
+    "EMAIL_FROM": "Dolvebi <onboarding@resend.dev>",
+    "PAYMENT_SANDBOX": "false",
+    "EMAIL_DEV_LOG": "false"
+  }
 }
