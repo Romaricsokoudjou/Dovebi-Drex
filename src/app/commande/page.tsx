@@ -15,10 +15,10 @@ import { db, schema } from '@/db';
 export const metadata: Metadata = { title: 'Commande', robots: { index: false } };
 type SP = Promise<{ e?: string; zone?: string; promo?: string }>;
 export default async function Commande({ searchParams }: { searchParams: SP }) {
-  const sp = await searchParams, { site, user, m } = await ctx(), aff = await readAffiliate();
+  const sp = await searchParams, { site, user, m, cur } = await ctx(), aff = await readAffiliate();
   const q0 = await quote('', ''), zone = sp.zone && q0.zones.includes(sp.zone) ? sp.zone : q0.zones[0], q = await quote(zone, sp.promo || '');
   if (!q.L.length) return <div className="pg"><PageTitle t="Commande" /><Empty icon="i-cart" title="Votre panier est vide"><Link className="btn pri" href="/rayons">Explorer les rayons</Link></Empty></div>;
-  const provs = site.providers.filter(p => PROVIDERS[p] && providerReady(p)), x3 = q.total >= TRANCHES_MIN;
+  const provs = site.providers.filter(p => PROVIDERS[p] && providerReady(p) && (p !== 'intouch' || cur === 'XAF')), x3 = q.total >= TRANCHES_MIN;
   const [sp0] = aff ? await db.select({ f: schema.users.firstName, l: schema.users.lastName }).from(schema.users).where(eq(schema.users.code, aff.code)) : [];
   const spName = sp0 ? `${sp0.f}${sp0.l ? ' ' + sp0.l[0] + '.' : ''}` : '';
   return <div className="pg"><PageTitle t="Commande" />

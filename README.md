@@ -2,7 +2,7 @@
 
 Marketplace (portail Rayons), affiliation et réseau de distributeurs, avec points par produit, clôture hebdomadaire, réseau Pro sur 3 générations, retraits et administration complète.
 
-**Technologies** : Next.js 15 (App Router, Server Actions) · TypeScript · PostgreSQL · Drizzle ORM · paiements Flutterwave, Stripe et CinetPay · e-mails Resend. Hébergement : Railway (application et PostgreSQL), code sur GitHub.
+**Technologies** : Next.js 15 (App Router, Server Actions) · TypeScript · PostgreSQL · Drizzle ORM · paiements Flutterwave, Stripe et CinetPay · e-mails Resend. Hébergement : Cloudflare Workers (OpenNext), base PostgreSQL Neon, code sur GitHub.
 
 ---
 
@@ -38,15 +38,22 @@ npm run dev       # http://localhost:3000
 
 Connectez-vous avec `ADMIN_EMAIL` / `ADMIN_PASSWORD`, puis saisissez le code affiché dans le terminal : le menu **Gestion** apparaît.
 
-## 2. Mise en production (GitHub + Railway)
+## 2. Mise en production (GitHub + Cloudflare Workers + Neon)
 
-1. **Dépôt GitHub** — le code est poussé sur un dépôt privé. Railway déploie automatiquement chaque nouveau commit de la branche `main`.
-2. **Base de données** — dans le projet Railway, ajoutez un service **PostgreSQL**. Dans le service web, la variable `DATABASE_URL` référence `${{Postgres.DATABASE_URL}}`.
-3. **Service web** — créé depuis le dépôt GitHub. `railway.json` fixe la construction (`npm run build`) et le démarrage (`npm run start:railway`) : migrations, puis données initiales (chargées une seule fois, jamais écrasées ensuite), puis le serveur.
-4. **Variables** — renseignez celles de `.env.example` : `AUTH_SECRET` et `FILES_KEY` (deux longues phrases secrètes différentes, à ne jamais changer ensuite), `APP_URL` (l'adresse publique), `ADMIN_EMAIL` et `ADMIN_PASSWORD` (le super administrateur reçoit l'identifiant racine **DREX0001**), les clés de paiement et `RESEND_API_KEY`. `PAYMENT_SANDBOX=false` et `EMAIL_DEV_LOG=false` en production.
-5. **Domaine** — générez un domaine Railway, puis branchez votre propre domaine (dolvebi.com) dans *Settings → Networking*. Mettez `APP_URL` à jour.
-6. **Webhooks de paiement** — déclarez chez chaque prestataire : `APP_URL/api/webhooks/flutterwave`, `/stripe`, `/cinetpay`.
-7. **Tâches planifiées** — un planificateur interne tourne toutes les 15 minutes : validation des points après livraison et clôture hebdomadaire (lundi 00 h UTC). Rien à configurer. Un cron externe peut aussi appeler `/api/cron/liberer` avec l'en-tête `Authorization: Bearer CRON_SECRET`.
+1. **Base de données** — projet Neon « Dolvebi Drex » (Francfort). Les migrations et les données de départ y sont appliquées ; pour les suivantes : `DATABASE_URL=… npm run db:migrate`.
+2. **Cloudflare** — *Workers & Pages → Create → Import a repository* → `Dovebi-Drex`. Commande de construction : `npx opennextjs-cloudflare build` ; commande de déploiement : `npx opennextjs-cloudflare deploy`. Chaque commit sur `main` redéploie le site.
+3. **Variables du Worker** (*Settings → Variables and Secrets*, type « Secret » pour les clés) :
+   - `DATABASE_URL` : chaîne Neon *pooled* ;
+   - `AUTH_SECRET` : longue phrase secrète (32 caractères minimum, ne jamais la changer : elle protège les sessions, les pièces d'identité et la tâche planifiée) ;
+   - `APP_URL` : adresse publique (ex. `https://dolvebi-drex.<compte>.workers.dev`, puis votre domaine) ;
+   - `RESEND_API_KEY` et `EMAIL_FROM` (ex. `Dolvebi <no-reply@dolvebi.com>`) ;
+   - `CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, et les `INTOUCH_…` (voir `.env.example`) ;
+   - `PAYMENT_SANDBOX=false`, `EMAIL_DEV_LOG=false`.
+4. **Tâche planifiée** — déclarée dans `wrangler.jsonc` (toutes les 15 minutes) : validation des points après livraison et clôture hebdomadaire du lundi 00 h UTC.
+5. **Notifications de paiement** — CinetPay : `APP_URL/api/webhooks/cinetpay` (renseignée automatiquement à chaque paiement). InTouch : adresse de rappel signée, envoyée avec chaque demande de paiement.
+6. **E-mails** — domaine `dolvebi.com` déclaré chez Resend ; ajoutez ses enregistrements DNS puis vérifiez-le.
+7. **Offre Cloudflare** — l'offre gratuite limite chaque requête à 10 ms de calcul ; la vérification des mots de passe et les pages riches la dépassent. L'offre **Workers Paid** (5 $ par mois) est nécessaire pour une boutique en production.
+8. **Essai local dans le moteur Cloudflare** — `npm run cf:preview` (variables dans `.dev.vars`).
 
 ## 3. Règles métier
 
@@ -95,11 +102,10 @@ tests/                tests du moteur financier (npm test)
 
 ## 6. Mise en ligne pas à pas (checklist du jour J)
 
-1. Railway : service PostgreSQL + service web relié au dépôt GitHub.
-2. Variables du service web complètes (voir section 2), `PAYMENT_SANDBOX=false`, `EMAIL_DEV_LOG=false`.
-3. Premier déploiement : vérifiez dans les journaux « Migrations appliquées » puis « Super administrateur créé ».
-4. Connectez-vous avec `ADMIN_EMAIL`, créez l'équipe dans *Gestion → Équipe et rôles*.
-5. Faites une commande réelle de faible montant de bout en bout, puis remboursez-la.
+1. Cloudflare : Worker importé depuis GitHub, variables complètes (section 2), `PAYMENT_SANDBOX=false`, `EMAIL_DEV_LOG=false`.
+2. Resend : domaine vérifié, clé API enregistrée dans le Worker.
+3. Connectez-vous avec Direction@dolvebi.com (identifiant DREX0001), changez le mot de passe provisoire, créez l'équipe dans *Gestion → Équipe et rôles*.
+4. Faites une commande réelle de faible montant avec CinetPay puis avec Orange Money / MTN (InTouch), puis remboursez-les.
 
 ## 7. À faire avant le lancement commercial
 

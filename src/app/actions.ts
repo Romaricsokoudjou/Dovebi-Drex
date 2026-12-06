@@ -8,11 +8,13 @@ import type * as SchemaT from '@/db/schema';
 import * as auth from '@/server/auth';
 import { createOrder, createProOrder, readAffiliate } from '@/server/orders';
 import { initPayment, confirmPayment, providerReady, sandbox, refundAtProvider } from '@/server/payments';
+import { intouchCollect, callbackToken } from '@/server/intouch';
 import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateDistributor, activatePro, FinanceError } from '@/server/finance';
 import { setOrderStatus, releaseNow } from '@/server/admin';
 import { audit } from '@/server/audit';
 import { getSite, getPlan, setSetting } from '@/server/settings';
-import { clean, toCents, clientIp } from '@/server/util';
+import { clean, toCents, clientIp, baseUrl } from '@/server/util';
+import { limited } from '@/server/rate';
 import { sendEmail, simpleEmail } from '@/server/email';
 import { saveImage, dropLocal, isImageUrl, UploadError } from '@/server/storage';
 import { savePrivate, dropPrivate } from '@/server/private';
@@ -105,6 +107,23 @@ export async function withdrawAction(fd: FormData) {
   if (!(await auth.checkPassword(u, f.password))) back('/espace/retrait', 'e', 'Mot de passe incorrect.');
   try { await requestWithdrawal(u.id, Number(f.amount.replace(',', '.')), u.currency, clean(f.method, 60), clean(f.account, 300)); } catch (e) { back('/espace/retrait', 'e', errMsg(e)); }
   back('/espace/retrait', 'ok', 'Demande de retrait envoyée. Le montant est réservé jusqu\'à son traitement.');
+}
+/* ---------------- Paiement Orange Money / MTN MoMo (InTouch) ---------------- */
+export async function mobilePayAction(fd: FormData) {
+  const f = F(fd), tx = clean(f.tx, 60), back_ = `/paiement/mobile/${encodeURIComponent(tx)}`;
+  const [p] = await db.select().from(schema.payments).where(eq(schema.payments.txRef, tx));
+  if (!p || p.provider !== 'intouch' || p.status === 'reussi') back(back_, 'e', 'Paiement introuvable ou déjà effectué.');
+  const phone = (f.phone || '').replace(/\D/g, '').replace(/^237/, ''), op = f.op === 'MTN' ? 'MTN' : 'OM';
+  if (!/^6\d{8}$/.test(phone)) back(back_, 'e', 'Indiquez un numéro camerounais à 9 chiffres commençant par 6.');
+  if (await limited('mobilepay:' + tx, 5, 600)) back(back_, 'e', 'Trop de tentatives. Patientez quelques minutes.');
+  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, p!.orderId));
+  const [first, ...rest] = (o!.buyerName || 'Client').split(' ');
+  if (sandbox()) { await db.update(schema.payments).set({ raw: { op, phone } }).where(eq(schema.payments.id, p!.id)); redirect(`/paiement/recette/${encodeURIComponent(tx)}`); }
+  try {
+    const r = await intouchCollect({ txRef: tx, amount: p!.amountXaf, phone, op, email: o!.buyerEmail, first, last: rest.join(' ') || first, callback: `${baseUrl()}/api/webhooks/intouch?tx=${encodeURIComponent(tx)}&t=${callbackToken(tx)}` });
+    await db.update(schema.payments).set({ status: 'initie', raw: { op, phone, init: r.raw } as never }).where(eq(schema.payments.id, p!.id));
+  } catch (e) { back(back_, 'e', 'La demande de paiement n\'a pas pu être envoyée : ' + (e instanceof Error ? e.message : 'opérateur indisponible') + '. Réessayez.'); }
+  redirect(back_ + '?att=1');
 }
 export async function distributorAction(fd: FormData) {
   const u = await member(), f = F(fd), back_ = '/espace/partenaire';

@@ -28,7 +28,7 @@ export const usdLocal = (usdCents: number, cur: Currency = 'XAF', rates: Record<
 export type Plan = { partnerFee: number; partnerBonus: number; distPct: number; gens: number[]; releaseDays: number; transferDailyCapCents: number; minWithdrawUsdCents: number };
 export const DEFAULT_PLAN: Plan = { partnerFee: 6500, partnerBonus: 2300, distPct: 3, gens: [1.5, 1, 0.5], releaseDays: 0, transferDailyCapCents: 100000, minWithdrawUsdCents: 500 };
 export type Site = { orderWa: string; availTel: string; availWa: string; office: string; delays: Record<string, string>; banner: string; wa: string; remise: number; video: string; poster: string; fees: Record<string, number>; rates: Record<string, number>; bank: string; providers: string[]; lowStock: number };
-export const DEFAULT_SITE: Site = { orderWa: '+237 691 38 66 69', availTel: '+237 691 38 66 69', availWa: 'https://wa.me/message/QN4O3CU7EKQFE1', office: '', delays: { 'Zone locale': '24 à 72 h', 'Zone nationale': '2 à 5 jours', 'International': '7 à 15 jours' }, banner: '', wa: '', remise: 0, video: '', poster: '', fees: { 'Zone locale': 1500, 'Zone nationale': 4500, 'International': 15000 }, rates: DEFAULT_RATES, bank: '', providers: ['flutterwave', 'stripe', 'cinetpay'], lowStock: 5 };
+export const DEFAULT_SITE: Site = { orderWa: '+237 691 38 66 69', availTel: '+237 691 38 66 69', availWa: 'https://wa.me/message/QN4O3CU7EKQFE1', office: '', delays: { 'Zone locale': '24 à 72 h', 'Zone nationale': '2 à 5 jours', 'International': '7 à 15 jours' }, banner: '', wa: '', remise: 0, video: '', poster: '', fees: { 'Zone locale': 1500, 'Zone nationale': 4500, 'International': 15000 }, rates: DEFAULT_RATES, bank: '', providers: ['cinetpay', 'intouch'], lowStock: 5 };
 export const ROOT_CODE = 'DREX0001';
 /** Points proposés par défaut pour un produit : x % du prix, en centièmes */
 export const defaultPointsCents = (priceXaf: number, plan: Pick<Plan, 'distPct'> = DEFAULT_PLAN) => Math.round((priceXaf || 0) * (plan.distPct || 3) / 100 / RATE_XAF * 100);
@@ -47,7 +47,7 @@ const nrm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 export const swatchOf = (n: string) => SWATCH[n] || (Object.entries(SWATCH).sort((a, b) => b[0].length - a[0].length).find(([k]) => nrm(n).startsWith(nrm(k))) || [0, '#c8cbc4'])[1];
 export const isColorGroup = (k: string) => /^(couleur|coloris|teinte)/i.test(k);
 export const variantOrder = (k: string) => isColorGroup(k) ? 0 : /^mod[eè]le/i.test(k) ? 1 : /^(capacit|stockage|m[ée]moire)/i.test(k) ? 2 : 3;
-export const PROVIDERS: Record<string, string> = { flutterwave: 'Flutterwave — carte, mobile money, virement', stripe: 'Stripe — carte bancaire internationale', cinetpay: 'CinetPay — mobile money et carte (Afrique)' };
+export const PROVIDERS: Record<string, string> = { cinetpay: 'CinetPay — mobile money et carte bancaire', intouch: 'Orange Money ou MTN MoMo (Cameroun)', flutterwave: 'Flutterwave — carte, mobile money, virement', stripe: 'Stripe — carte bancaire internationale' };
 export const PAY_LABEL = (k: string) => k === 'tranches' ? 'Paiement en 3 tranches (sur rendez-vous)' : PROVIDERS[k] || k;
 export const TRANCHES_MIN = 100000;
 export function mondayISO(d = new Date()) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); }

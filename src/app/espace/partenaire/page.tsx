@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 export default async function Partenaire({ searchParams }: { searchParams: Promise<{ ok?: string; e?: string }> }) {
   const { u, plan, site, partner, pro } = await me(), sp = await searchParams;
   const [sponsor] = u.sponsorId ? await db.select({ code: schema.users.code }).from(schema.users).where(eq(schema.users.id, u.sponsorId)) : [];
-  const provs = site.providers.filter(p => providerReady(p));
+  const provs = site.providers.filter(p => providerReady(p) && (p !== 'intouch' || u.currency === 'XAF'));
   return <><PageTitle t={partner ? 'Distributeur Pro' : 'Devenir distributeur'} /><Notice sp={sp} />
     <div className="plan">
       <div className="price-card"><small style={{ color: '#9aa394' }}>Distributeur</small><span className="amt">Gratuit</span>

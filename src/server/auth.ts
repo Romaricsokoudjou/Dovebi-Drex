@@ -13,14 +13,14 @@ const SESSION = 'dv_session', PENDING = 'dv_otp';
 const OTP_TTL = 5 * 60_000, OTP_MAX_ATTEMPTS = 5, OTP_MAX_RESENDS = 3, OTP_COOLDOWN = 60_000;
 const LOCK_AFTER = 5, LOCK_MIN = 15;
 export type User = typeof schema.users.$inferSelect;
-const secure = (process.env.APP_URL || '').startsWith('https:');
+const secure_ = () => (process.env.APP_URL || '').startsWith('https:');
 let dummy = '';
 const DUMMY = () => dummy || (dummy = bcrypt.hashSync('dolvebi-placeholder', 12));
 
 /* ---------- Jeton intermédiaire (étape OTP), signé ---------- */
 async function setPending(userId: string, purpose: string) {
   const exp = Date.now() + 15 * 60_000, payload = `${userId}.${purpose}.${exp}`;
-  (await cookies()).set(PENDING, `${payload}.${sha(payload)}`, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 900 });
+  (await cookies()).set(PENDING, `${payload}.${sha(payload)}`, { httpOnly: true, secure: secure_(), sameSite: 'lax', path: '/', maxAge: 900 });
 }
 export async function readPending() {
   const v = (await cookies()).get(PENDING)?.value || ''; const p = v.split('.');
@@ -62,7 +62,7 @@ export async function verifyOtp(code: string): Promise<{ error?: string; purpose
     return { error: `Code incorrect. Il vous reste ${OTP_MAX_ATTEMPTS - o.attempts - 1} essai(s).` };
   }
   await db.update(schema.otpCodes).set({ consumedAt: new Date() }).where(eq(schema.otpCodes.id, o.id));
-  if (p.purpose === 'reset') { (await cookies()).set('dv_reset', `${p.userId}.${sha('reset:' + p.userId + ':' + o.id)}.${o.id}`, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 600 }); }
+  if (p.purpose === 'reset') { (await cookies()).set('dv_reset', `${p.userId}.${sha('reset:' + p.userId + ':' + o.id)}.${o.id}`, { httpOnly: true, secure: secure_(), sameSite: 'lax', path: '/', maxAge: 600 }); }
   else {
     if (p.purpose === 'signup') await db.update(schema.users).set({ emailVerifiedAt: new Date() }).where(eq(schema.users.id, p.userId));
     await createSession(p.userId);
@@ -75,7 +75,7 @@ export async function verifyOtp(code: string): Promise<{ error?: string; purpose
 async function createSession(userId: string) {
   const t = token(), ip = await clientIp();
   await db.insert(schema.sessions).values({ userId, tokenHash: sha(t), expiresAt: new Date(Date.now() + 30 * 864e5), ip });
-  (await cookies()).set(SESSION, t, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 30 * 86400 });
+  (await cookies()).set(SESSION, t, { httpOnly: true, secure: secure_(), sameSite: 'lax', path: '/', maxAge: 30 * 86400 });
   await db.update(schema.users).set({ failedLogins: 0, lockedUntil: null }).where(eq(schema.users.id, userId));
   await audit(userId, 'Connexion', userId, null, ip);
 }

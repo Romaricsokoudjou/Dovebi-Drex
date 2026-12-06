@@ -1,4 +1,4 @@
-/* Paiements en ligne : Flutterwave, Stripe, CinetPay.
+/* Paiements en ligne : CinetPay, InTouch (Orange Money, MTN MoMo), Flutterwave, Stripe.
    Une commande n'est jamais confirmée sur la foi d'une redirection ou d'un webhook :
    le serveur interroge toujours l'API du prestataire avant de valider (idempotent). */
 import crypto from 'node:crypto';
@@ -10,15 +10,17 @@ import { getPlan } from './settings';
 import { audit, flag } from './audit';
 import { sendEmail, receiptEmail } from './email';
 import { PROVIDERS } from '@/lib/shared';
+import { intouchReady, intouchStatus } from './intouch';
 
 type Order = typeof schema.orders.$inferSelect;
 export const sandbox = () => process.env.PAYMENT_SANDBOX === 'true';
-export const providerReady = (p: string) => sandbox() || (p === 'flutterwave' ? !!process.env.FLW_SECRET_KEY : p === 'stripe' ? !!process.env.STRIPE_SECRET_KEY : p === 'cinetpay' ? !!(process.env.CINETPAY_API_KEY && process.env.CINETPAY_SITE_ID) : false);
+export const providerReady = (p: string) => sandbox() || (p === 'flutterwave' ? !!process.env.FLW_SECRET_KEY : p === 'stripe' ? !!process.env.STRIPE_SECRET_KEY : p === 'cinetpay' ? !!(process.env.CINETPAY_API_KEY && process.env.CINETPAY_SITE_ID) : p === 'intouch' ? intouchReady() : false);
 
 export async function initPayment(o: Order): Promise<string> {
   const txRef = `${o.ref}-${randCode(4)}`, provider = o.payMethod, amount = o.totalXaf;
   await db.insert(schema.payments).values({ orderId: o.id, provider, txRef, amountXaf: amount });
   const ret = `${baseUrl()}/api/paiement/retour?tx=${encodeURIComponent(txRef)}`;
+  if (provider === 'intouch') return `${baseUrl()}/paiement/mobile/${encodeURIComponent(txRef)}`;   // choix de l'opérateur et du numéro, puis validation sur le téléphone
   if (sandbox()) return `${baseUrl()}/paiement/recette/${encodeURIComponent(txRef)}`;
   const label = o.kind === 'pro' ? 'Certification Distributeur Pro Dolvebi' : `Commande Dolvebi ${o.ref}`;
   if (provider === 'flutterwave') {
@@ -61,6 +63,14 @@ async function verifyWithProvider(p: typeof schema.payments.$inferSelect, hint?:
     const r = await fetch('https://api-checkout.cinetpay.com/v2/payment/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apikey: process.env.CINETPAY_API_KEY, site_id: process.env.CINETPAY_SITE_ID, transaction_id: p.txRef }) });
     const j = await r.json(); const d = j?.data;
     return d && d.status === 'ACCEPTED' && d.currency === 'XAF' ? { amount: Number(d.amount), txId: String(d.payment_method || '') + ':' + p.txRef, raw: d } : null;
+  }
+  if (p.provider === 'intouch') {
+    // 1) état demandé directement à InTouch ; 2) à défaut, notification reçue sur l'adresse de rappel signée
+    const s = await intouchStatus(p.txRef);
+    if (s) return s.status === 'SUCCESSFUL' ? { amount: s.amount || p.amountXaf, txId: 'IT:' + p.txRef, raw: s.raw } : null;
+    if (!hint) return null;
+    const c = JSON.parse(hint) as { status?: string; amount?: number | string; idFromGU?: string };
+    return String(c.status || '').toUpperCase() === 'SUCCESSFUL' ? { amount: Number(c.amount || p.amountXaf), txId: 'IT:' + (c.idFromGU || p.txRef), raw: c } : null;
   }
   return null;
 }
@@ -115,6 +125,6 @@ export async function refundAtProvider(orderId: string): Promise<{ ok: boolean; 
       const r = await fetch(`https://api.flutterwave.com/v3/transactions/${encodeURIComponent(p.providerTxId || '')}/refund`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
       const j = await r.json(); return j?.status === 'success' ? { ok: true, info: 'Flutterwave ' + (j.data?.id || '') } : { ok: false, info: j?.message || 'refus Flutterwave' };
     }
-    return { ok: false, info: 'CinetPay : effectuez le remboursement depuis votre tableau de bord CinetPay' };
+    return { ok: false, info: p.provider === 'intouch' ? 'InTouch : effectuez le remboursement depuis votre espace marchand InTouch' : 'CinetPay : effectuez le remboursement depuis votre tableau de bord CinetPay' };
   } catch { return { ok: false, info: 'prestataire injoignable' }; }
 }
