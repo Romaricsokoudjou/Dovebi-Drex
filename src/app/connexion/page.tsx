@@ -1,3 +1,4 @@
+import { PasswordInput } from '@/components/fields';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -12,7 +13,7 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
     <Notice sp={await searchParams} />
     <form className="form cl" action={loginAction} style={{ padding: 18 }}>
       <label>Adresse e-mail<input name="email" type="email" required autoComplete="email" /></label>
-      <label>Mot de passe<input name="password" type="password" required autoComplete="current-password" /></label>
+      <label>Mot de passe<PasswordInput name="password" required autoComplete="current-password" /></label>
       <Submit className="btn pri full">Continuer</Submit>
       <Link href="/mot-de-passe-oublie" className="mut" style={{ fontSize: 14 }}>Mot de passe oublié ?</Link></form>
     <p className="mut" style={{ textAlign: 'center' }}>Pas encore membre ? <Link href="/inscription" style={{ color: 'var(--gd)', fontWeight: 600 }}>Créer un compte</Link></p></div>;

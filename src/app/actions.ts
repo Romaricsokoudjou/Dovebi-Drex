@@ -10,17 +10,19 @@ import { createOrder, createProOrder, readAffiliate } from '@/server/orders';
 import { initPayment, confirmPayment, providerReady, sandbox, refundAtProvider } from '@/server/payments';
 import { intouchCollect, callbackToken } from '@/server/intouch';
 import { importStarterCatalog } from '@/server/catalog-seed';
+import { getCampaign } from '@/server/settings';
 import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateDistributor, activatePro, FinanceError } from '@/server/finance';
 import { setOrderStatus, releaseNow } from '@/server/admin';
 import { audit } from '@/server/audit';
 import { getSite, getPlan, setSetting } from '@/server/settings';
-import { clean, toCents, clientIp, baseUrl } from '@/server/util';
+import { clean, toCents, clientIp, baseUrl, memberCode, newId } from '@/server/util';
+import bcrypt from 'bcryptjs';
 import { limited } from '@/server/rate';
 import { sendEmail, simpleEmail } from '@/server/email';
 import { saveImage, dropLocal, isImageUrl, UploadError } from '@/server/storage';
 import { savePrivate, dropPrivate } from '@/server/private';
 import { sql } from 'drizzle-orm';
-import { DEFAULT_PLAN, PROVIDERS, phoneOf, defaultPointsCents, ZONES, ROOT_CODE } from '@/lib/shared';
+import { DEFAULT_PLAN, PROVIDERS, phoneOf, defaultPointsCents, ZONES, ROOT_CODE, mondayISO } from '@/lib/shared';
 import type { Tracking } from '@/db/schema';
 
 const F = (fd: FormData) => Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : ''])) as Record<string, string>;
@@ -108,6 +110,20 @@ export async function withdrawAction(fd: FormData) {
   if (!(await auth.checkPassword(u, f.password))) back('/espace/retrait', 'e', 'Mot de passe incorrect.');
   try { await requestWithdrawal(u.id, Number(f.amount.replace(',', '.')), u.currency, clean(f.method, 60), clean(f.account, 300)); } catch (e) { back('/espace/retrait', 'e', errMsg(e)); }
   back('/espace/retrait', 'ok', 'Demande de retrait envoyée. Le montant est réservé jusqu\'à son traitement.');
+}
+/* ---------------- Campagnes (Black Friday, soldes…) ---------------- */
+export async function campaignAction(fd: FormData) {
+  const u = await staff('products.edit'), f = F(fd), back_ = '/admin/campagne';
+  const cur = await getCampaign();
+  if (f.op === 'off') { await setSetting('campaign', { ...cur, active: false }); await audit(u.id, 'Campagne arrêtée', cur.name); revalidatePath('/', 'layout'); back(back_, 'ok', `${cur.name} arrêtée : les prix habituels sont rétablis.`); }
+  const pct = Math.round(Number(f.pct) || 0), name = clean(f.name && f.name !== cur.name ? f.name : (f.preset || f.name), 40) || 'Promotion';
+  if (pct < 1 || pct > 90) back(back_, 'e', 'Indiquez une remise entre 1 et 90 %.');
+  const iso = (s: string) => s && !isNaN(Date.parse(s)) ? new Date(s).toISOString() : '';
+  const from = iso(f.from), until = iso(f.until);
+  if (from && until && Date.parse(until) <= Date.parse(from)) back(back_, 'e', 'La date de fin doit suivre la date de début.');
+  const next = { active: true, name, pct, from, until, cats: fd.getAll('cats').map(String).slice(0, 50), banner: clean(f.banner, 140) };
+  await setSetting('campaign', next); await audit(u.id, 'Campagne activée', name, next);
+  revalidatePath('/', 'layout'); back(back_, 'ok', `${name} enregistrée : −${pct} %.`);
 }
 /* ---------------- Installation : catalogue de départ ---------------- */
 export async function starterCatalogAction() {
@@ -309,6 +325,22 @@ export async function trackingAction(fd: FormData) {
 /* ---------------- Équipe : rôles et identifiants (super administrateur) ---------------- */
 export async function staffAction(fd: FormData) {
   const u = await staff('roles'), f = F(fd), back_ = '/admin/equipe';
+  if (f.op === 'create') {
+    // Poste de gestion : le super administrateur crée directement le compte de son collaborateur
+    const email = clean(f.email, 120).toLowerCase(), first = auth.capWords(f.first || ''), last = auth.capWords(f.last || '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !first) back(back_, 'e', 'Indiquez au moins le prénom et une adresse e-mail valide.');
+    if (!auth.allRoles()[f.role] || f.role === 'superadmin') back(back_, 'e', 'Choisissez un rôle.');
+    const pw = auth.passwordIssue(f.password || ''); if (pw) back(back_, 'e', 'Mot de passe provisoire : ' + pw);
+    const [ex] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
+    if (ex) back(back_, 'e', 'Un compte existe déjà avec cette adresse : utilisez « Attribuer un rôle » avec son identifiant.');
+    let code = memberCode(); for (let i = 0; i < 5; i++) { const [c] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.code, code)); if (!c && code !== 'DREX0001') break; code = memberCode(); }
+    const id = newId();
+    await db.insert(schema.users).values({ id, email, passwordHash: await bcrypt.hash(f.password, 12), name: `${first} ${last}`.trim(), firstName: first, lastName: last, phone: clean(f.phone, 30), whatsapp: clean(f.phone, 30), code, role: f.role, mode: 'client', emailVerifiedAt: new Date(), country: '' });
+    await db.insert(schema.wallets).values({ userId: id, weekStart: mondayISO() }).onConflictDoNothing();
+    await db.insert(schema.notifications).values({ userId: id, body: `Bienvenue dans l'équipe Dolvebi : ${auth.roleName(f.role)}. Changez votre mot de passe provisoire dans Paramètres.` });
+    await audit(u.id, 'Compte d\'équipe créé', code, { role: f.role, email });
+    back(back_, 'ok', `Compte créé : ${first} · ${code} · ${auth.roleName(f.role)}. Communiquez-lui son adresse e-mail et son mot de passe provisoire.`);
+  }
   if (f.op === 'assign') {
     const [t] = await db.select().from(schema.users).where(eq(schema.users.code, clean(f.code, 8).toUpperCase()));
     if (!t) back(back_, 'e', 'Identifiant introuvable : la personne doit d\'abord créer son compte Dolvebi.');

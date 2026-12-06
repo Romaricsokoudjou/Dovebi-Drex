@@ -812,3 +812,6 @@ h1,h2,h3{letter-spacing:-.022em}
 .promo-dist{background:linear-gradient(135deg,var(--gbg),var(--card))}
 button[disabled].btn{opacity:.5;cursor:not-allowed}
 .form label.chk{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.form label.chk input{width:18px;height:18px;flex:none;margin-top:2px}
+.pw-wrap{position:relative;display:block}.pw-wrap input{width:100%;padding-right:44px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;color:var(--mut);border-radius:8px;cursor:pointer}
+.pw-eye:hover{color:var(--blk);background:rgba(0,0,0,.05)}

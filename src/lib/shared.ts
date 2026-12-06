@@ -29,6 +29,16 @@ export type Plan = { partnerFee: number; partnerBonus: number; distPct: number; 
 export const DEFAULT_PLAN: Plan = { partnerFee: 6500, partnerBonus: 2300, distPct: 3, gens: [1.5, 1, 0.5], releaseDays: 0, transferDailyCapCents: 100000, minWithdrawUsdCents: 500 };
 export type Site = { orderWa: string; availTel: string; availWa: string; office: string; delays: Record<string, string>; banner: string; wa: string; remise: number; video: string; poster: string; fees: Record<string, number>; rates: Record<string, number>; bank: string; providers: string[]; lowStock: number };
 export const DEFAULT_SITE: Site = { orderWa: '+237 691 38 66 69', availTel: '+237 691 38 66 69', availWa: 'https://wa.me/message/QN4O3CU7EKQFE1', office: '', delays: { 'Zone locale': '24 à 72 h', 'Zone nationale': '2 à 5 jours', 'International': '7 à 15 jours' }, banner: '', wa: '', remise: 0, video: '', poster: '', fees: { 'Zone locale': 1500, 'Zone nationale': 4500, 'International': 15000 }, rates: DEFAULT_RATES, bank: '', providers: ['cinetpay', 'intouch'], lowStock: 5 };
+/* Campagne promotionnelle (Black Friday, soldes…) : remise appliquée à l'affichage, au panier et à la commande. */
+export type Campaign = { active: boolean; name: string; pct: number; from: string; until: string; cats: string[]; banner: string };
+export const DEFAULT_CAMPAIGN: Campaign = { active: false, name: 'Black Friday', pct: 20, from: '', until: '', cats: [], banner: '' };
+export const campaignLive = (c: Campaign, now = Date.now()) => c.active && c.pct > 0 && (!c.from || Date.parse(c.from) <= now) && (!c.until || Date.parse(c.until) > now);
+/** Prix pendant la campagne. `root` : identifiant du rayon principal du produit (pour une campagne limitée à certains rayons). */
+export function withCampaign<T extends { priceXaf: number; oldPriceXaf: number | null }>(p: T, c: Campaign | null, root?: string): T {
+  if (!c || !campaignLive(c) || (c.cats.length && (!root || !c.cats.includes(root)))) return p;
+  const price = Math.max(1, Math.round(p.priceXaf * (100 - Math.min(c.pct, 90)) / 100 / 50) * 50);
+  return { ...p, priceXaf: price, oldPriceXaf: Math.max(p.oldPriceXaf || 0, p.priceXaf) };
+}
 export const ROOT_CODE = 'DREX0001';
 /** Points proposés par défaut pour un produit : x % du prix, en centièmes */
 export const defaultPointsCents = (priceXaf: number, plan: Pick<Plan, 'distPct'> = DEFAULT_PLAN) => Math.round((priceXaf || 0) * (plan.distPct || 3) / 100 / RATE_XAF * 100);

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
-import { DEFAULT_PLAN, DEFAULT_SITE, type Plan, type Site } from '@/lib/shared';
+import { cache } from 'react';
+import { DEFAULT_CAMPAIGN, DEFAULT_PLAN, DEFAULT_SITE, campaignLive, type Campaign, type Plan, type Site } from '@/lib/shared';
 
 type DB = typeof db;
 async function get<T>(key: string, def: T, d: DB = db): Promise<T> {
@@ -13,3 +14,6 @@ export const getStats = (d?: DB) => get<{ totalCents: number }>('stats', { total
 export async function setSetting(key: string, value: unknown, d: DB = db) {
   await d.insert(schema.settings).values({ key, value }).onConflictDoUpdate({ target: schema.settings.key, set: { value } });
 }
+
+export const getCampaign = cache(async () => get<Campaign>('campaign', DEFAULT_CAMPAIGN));
+export const liveCampaign = cache(async () => { const c = await getCampaign(); return campaignLive(c) ? c : null; });

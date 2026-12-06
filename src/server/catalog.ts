@@ -2,6 +2,8 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, or, sql } from 'driz
 import { cache } from 'react';
 import { db, schema } from '@/db';
 import { getCur } from '@/components/ui';
+import { liveCampaign } from './settings';
+import { withCampaign } from '@/lib/shared';
 
 export type Cat = typeof schema.categories.$inferSelect;
 export type Product = typeof schema.products.$inferSelect;
@@ -22,8 +24,8 @@ export const getTree = cache(async () => {
 /* Chaque visiteur ne voit que les produits vendus dans sa zone monétaire (liste vide = toutes les zones). */
 export const activeProducts = cache(async () => {
   const t = await getTree(), z = await getCur();
-  const ps = await db.select().from(schema.products).where(eq(schema.products.active, true)).orderBy(desc(schema.products.pointsCents));
-  return ps.filter(p => t.byId.has(p.categoryId) && !t.hidden(p.categoryId) && (!p.zones.length || p.zones.includes(z)));
+  const [ps, camp] = await Promise.all([db.select().from(schema.products).where(eq(schema.products.active, true)).orderBy(desc(schema.products.pointsCents)), liveCampaign()]);
+  return ps.filter(p => t.byId.has(p.categoryId) && !t.hidden(p.categoryId) && (!p.zones.length || p.zones.includes(z))).map(p => withCampaign(p, camp, t.path(p.categoryId)[0]?.id));
 });
 export async function productsIn(catId: string) { const t = await getTree(), ids = new Set(t.descendants(catId)); return (await activeProducts()).filter(p => ids.has(p.categoryId)); }
 export async function countsByCategory() {
@@ -31,7 +33,7 @@ export async function countsByCategory() {
   for (const p of ps) for (const c of t.path(p.categoryId)) n.set(c.id, (n.get(c.id) || 0) + 1);
   return n;
 }
-export async function productBySlug(slug: string) { const [p] = await db.select().from(schema.products).where(and(eq(schema.products.slug, slug), eq(schema.products.active, true))); return p || null; }
+export async function productBySlug(slug: string) { const [p] = await db.select().from(schema.products).where(and(eq(schema.products.slug, slug), eq(schema.products.active, true))); if (!p) return null; const [t, camp] = await Promise.all([getTree(), liveCampaign()]); return withCampaign(p, camp, t.path(p.categoryId)[0]?.id); }
 export async function searchProducts(q: string) {
   const toks = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean).slice(0, 6);
   if (!toks.length) return [];

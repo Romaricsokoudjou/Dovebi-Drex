@@ -57,12 +57,19 @@ export function SponsorField({ value = '', locked = false, name = 'sponsor', req
 }
 
 /* Mot de passe avec règles visibles */
+/** Champ mot de passe avec un petit œil pour afficher ou masquer la saisie. */
+export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return <span className="pw-wrap"><input {...props} type={show ? 'text' : 'password'} /><button type="button" className="pw-eye" onClick={() => setShow(s => !s)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={show} tabIndex={-1}>
+    {show ? <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c5.5 0 9.5 4.6 10.5 7-.4 1-1.4 2.6-3 4M6.6 6.6C4.2 8 2.6 10.3 1.5 12c1 2.4 5 7 10.5 7 1.8 0 3.4-.5 4.8-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+      : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M1.5 12C2.5 9.6 6.5 5 12 5s9.5 4.6 10.5 7c-1 2.4-5 7-10.5 7S2.5 14.4 1.5 12z" /><circle cx="12" cy="12" r="3" /></svg>}</button></span>;
+}
 export function PasswordFields() {
   const [p, setP] = useState(''), [p2, setP2] = useState('');
   const rules: [string, boolean][] = [['8 caractères', p.length >= 8], ['une majuscule', /[A-Z]/.test(p)], ['une minuscule', /[a-z]/.test(p)], ['un chiffre', /\d/.test(p)], ['un symbole', /[^A-Za-z0-9]/.test(p)]];
   return <>
-    <div className="g2"><label>Mot de passe<input name="password" type="password" required minLength={8} autoComplete="new-password" value={p} onChange={e => setP(e.target.value)} /></label>
-      <label>Confirmer le mot de passe<input name="password2" type="password" required minLength={8} autoComplete="new-password" value={p2} onChange={e => setP2(e.target.value)} />{p2 && p2 !== p ? <small style={{ color: '#b3261e' }}>Les deux mots de passe ne correspondent pas.</small> : null}</label></div>
+    <div className="g2"><label>Mot de passe<PasswordInput name="password" required minLength={8} autoComplete="new-password" value={p} onChange={e => setP(e.target.value)} /></label>
+      <label>Confirmer le mot de passe<PasswordInput name="password2" required minLength={8} autoComplete="new-password" value={p2} onChange={e => setP2(e.target.value)} />{p2 && p2 !== p ? <small style={{ color: '#b3261e' }}>Les deux mots de passe ne correspondent pas.</small> : null}</label></div>
     <div className="pw-rules">{rules.map(([l, ok]) => <span key={l} className={ok ? 'ok' : ''}>{ok ? '✓' : '·'} {l}</span>)}</div>
   </>;
 }

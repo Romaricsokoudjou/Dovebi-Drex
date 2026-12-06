@@ -1,3 +1,6 @@
+import { liveCampaign } from './settings';
+import { getTree } from './catalog';
+import { withCampaign } from '@/lib/shared';
 import { cookies } from 'next/headers';
 import { eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -20,7 +23,8 @@ export async function cartLines() {
   const lines = parseCart((await cookies()).get(CART_COOKIE)?.value);
   if (!lines.length) return [];
   const ps = await db.select().from(schema.products).where(inArray(schema.products.id, [...new Set(lines.map(l => l.p))]));
-  const by = new Map(ps.map(p => [p.id, p]));
+  const [camp, tree] = await Promise.all([liveCampaign(), getTree()]);
+  const by = new Map(ps.map(p => [p.id, withCampaign(p, camp, tree.path(p.categoryId)[0]?.id)]));
   return lines.map(l => ({ ...l, product: by.get(l.p)! })).filter(l => l.product && l.product.active)
     .map(l => ({ ...l, unit: unitPrice(l.product.priceXaf, l.product.variants, l.s) }));
 }

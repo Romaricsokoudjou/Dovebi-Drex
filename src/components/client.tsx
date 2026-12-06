@@ -72,9 +72,9 @@ export function Copy({ text, label = 'Copier', className = 'chip' }: { text: str
   return <button type="button" className={className} onClick={async () => { try { await navigator.clipboard.writeText(text); toast('Copié'); } catch { toast('Copie impossible : sélectionnez le texte'); } }}>{label}</button>;
 }
 
-export function Submit({ children, className = 'btn pri', disabled }: { children: React.ReactNode; className?: string; disabled?: boolean }) {
+export function Submit({ children, className = 'btn pri', disabled, name, value }: { children: React.ReactNode; className?: string; disabled?: boolean; name?: string; value?: string }) {
   const { pending } = useFormStatus();
-  return <button className={className} disabled={pending || disabled}>{pending ? 'Veuillez patienter…' : children}</button>;
+  return <button className={className} disabled={pending || disabled} name={name} value={value}>{pending ? 'Veuillez patienter…' : children}</button>;
 }
 
 export function AutoSubmitSelect({ name, value, options, className, style }: { name: string; value: string; options: [string, string][]; className?: string; style?: React.CSSProperties }) {

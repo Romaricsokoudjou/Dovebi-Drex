@@ -9,7 +9,7 @@ import { productAction } from '../../actions';
 import { ConfirmButton } from '@/components/client';
 import { guard } from '../guard';
 export default async function Produits({ searchParams }: { searchParams: Promise<{ q?: string; c?: string; ok?: string; e?: string; fournisseur?: string }> }) {
-  const me = await guard('products.stock'), sp = await searchParams, tree = await getTree(), full = can(me, '*');
+  const me = await guard('products.stock'), sp = await searchParams, tree = await getTree(), full = can(me, 'products.edit');
   let list = sp.q ? await searchProducts(sp.q) : await db.select().from(schema.products).where(eq(schema.products.active, true)).orderBy(asc(schema.products.name));
   const pid = parseProductRef(sp.q || ''); if (pid) list = await db.select().from(schema.products).where(eq(schema.products.id, pid));
   if (sp.fournisseur) list = list.filter(p => sp.fournisseur === 'dolvebi' ? !p.supplierId : p.supplierId === sp.fournisseur);
