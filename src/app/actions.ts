@@ -44,9 +44,9 @@ export async function registerAction(fd: FormData) {
   redirect('/verification');
 }
 export async function loginAction(fd: FormData) {
-  const f = F(fd), err = await auth.login(clean(f.email, 120), f.password);
-  if (err) back('/connexion', 'e', err);
-  redirect('/verification');
+  const f = F(fd), r = await auth.login(clean(f.email, 120), f.password);
+  if (typeof r === 'string') back('/connexion', 'e', r);
+  redirect(r && typeof r === 'object' && r.direct ? '/admin' : '/verification');
 }
 export async function verifyAction(fd: FormData) {
   const r = await auth.verifyOtp(clean(F(fd).code, 6));

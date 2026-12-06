@@ -135,6 +135,13 @@ export async function login(emailRaw: string, password: string) {
     await db.update(schema.users).set({ failedLogins: n, lockedUntil: n >= LOCK_AFTER ? new Date(Date.now() + LOCK_MIN * 60_000) : null }).where(eq(schema.users.id, u.id));
     return 'Adresse e-mail ou mot de passe incorrect.';
   }
+  // Choix de la direction : le super administrateur se connecte avec son seul mot de passe (sans code par e-mail).
+  // Le verrouillage après 5 échecs reste actif et chaque connexion est journalisée.
+  if (u.role === 'superadmin') {
+    await createSession(u.id);
+    await db.insert(schema.notifications).values({ userId: u.id, body: `Connexion au compte super administrateur depuis l'adresse IP ${ip || 'inconnue'}.` });
+    return { direct: true as const };
+  }
   await issueOtp(u.id, u.email, u.emailVerifiedAt ? 'login' : 'signup'); await setPending(u.id, u.emailVerifiedAt ? 'login' : 'signup');
   return null;
 }
