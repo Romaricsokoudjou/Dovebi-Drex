@@ -35,7 +35,7 @@ export function Visual({ p, icon, i = 0 }: { p: Product; icon: string; i?: numbe
 export async function distributor() { const u = await currentUser(); if (!u || !u.partnerAt) return null; return (await readAffiliate()) ? null : u; }
 export const myLink = (code: string, slug: string) => `${baseUrl()}/a/${code}/${slug}`;
 export async function ProductCard({ p, icon, m }: { p: Product; icon: string; m: Fmt }) {
-  const o = off(p), d = await distributor(), site = await getSite();
+  const o = off(p), d = await distributor();
   return <article className="pc">
     {o ? <span className="badge">-{o} %</span> : null}
     <Link href={`/produit/${p.slug}`}><Visual p={p} icon={icon} /></Link>
