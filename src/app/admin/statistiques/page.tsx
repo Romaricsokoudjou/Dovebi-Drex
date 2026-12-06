@@ -1,0 +1,18 @@
+import { sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { PageTitle } from '@/components/ui';
+import { fcfa, PT } from '@/lib/shared';
+import { guard } from '../guard';
+const rowsOf = <T,>(r: unknown) => ((r as { rows?: T[] }).rows || (r as T[])) as T[];
+export default async function Stats() {
+  await guard('dashboard');
+  const days = rowsOf<{ d: string; n: number; ca: number }>(await db.execute(sql`select to_char(date_trunc('day', paid_at), 'YYYY-MM-DD') as d, count(*)::int as n, sum(total_xaf)::bigint as ca from orders where paid_at > now() - interval '30 days' and status not in ('annulee','remboursee') and kind = 'vente' group by 1 order by 1`));
+  const top = rowsOf<{ name: string; q: number; ca: number }>(await db.execute(sql`select i->>'name' as name, sum((i->>'qty')::int)::int as q, sum((i->>'qty')::int * (i->>'unitXaf')::int)::bigint as ca from orders o, jsonb_array_elements(o.items) i where o.paid_at is not null and o.status not in ('annulee','remboursee') group by 1 order by ca desc limit 10`));
+  const sign = rowsOf<{ d: string; n: number }>(await db.execute(sql`select to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as d, count(*)::int as n from users where created_at > now() - interval '30 days' group by 1 order by 1`));
+  const [k] = rowsOf<{ ca: number; n: number; avg: number; comm: number; aff: number }>(await db.execute(sql`select coalesce(sum(total_xaf),0)::bigint as ca, count(*)::int as n, coalesce(avg(total_xaf),0)::int as avg, (select coalesce(sum(amount_cents),0)::bigint from commissions where status <> 'annulee') as comm, count(*) filter (where affiliate_id is not null)::int as aff from orders where paid_at is not null and status not in ('annulee','remboursee') and kind = 'vente'`));
+  const max = Math.max(1, ...days.map(d => Number(d.ca)));
+  return <><PageTitle t="Statistiques" /><div className="kpis"><div className="kpi"><small>Chiffre d&apos;affaires total</small><b>{fcfa(Number(k?.ca || 0))}</b></div><div className="kpi"><small>Commandes payées</small><b>{k?.n || 0}</b><small>{k?.aff || 0} via affiliation</small></div><div className="kpi"><small>Panier moyen</small><b>{fcfa(Number(k?.avg || 0))}</b></div><div className="kpi"><small>Commissions versées ou dues</small><b>{PT(Number(k?.comm || 0))}</b></div></div>
+    <div className="g2" style={{ alignItems: 'start' }}><div><h3 style={{ marginBottom: 10 }}>Ventes des 30 derniers jours</h3><div className="cl" style={{ padding: '12px 16px', display: 'grid', gap: 8 }}>{days.length ? days.map(d => <div key={d.d}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{new Date(d.d).toLocaleDateString('fr-FR')} · {d.n} cde</span><b>{fcfa(Number(d.ca))}</b></div><div className="bar"><i style={{ width: Math.max(2, Number(d.ca) / max * 100) + '%' }} /></div></div>) : <span className="mut">Aucune vente sur la période.</span>}</div>
+      <h3 style={{ margin: '16px 0 10px' }}>Inscriptions des 30 derniers jours</h3><div className="cl" style={{ padding: '12px 16px' }}>{sign.length ? sign.map(s => <div key={s.d} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{new Date(s.d).toLocaleDateString('fr-FR')}</span><b>{s.n}</b></div>) : <span className="mut">Aucune inscription.</span>}</div></div>
+      <div><h3 style={{ marginBottom: 10 }}>Produits les plus vendus</h3><div className="tbl-w"><table className="tbl"><tbody>{top.length ? top.map(t => <tr key={t.name}><td>{t.name}</td><td className="n">{t.q}</td><td className="n">{fcfa(Number(t.ca))}</td></tr>) : <tr><td className="mut">Aucune vente.</td></tr>}</tbody></table></div></div></div></>;
+}
