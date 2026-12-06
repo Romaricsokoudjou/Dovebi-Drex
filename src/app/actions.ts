@@ -9,6 +9,7 @@ import * as auth from '@/server/auth';
 import { createOrder, createProOrder, readAffiliate } from '@/server/orders';
 import { initPayment, confirmPayment, providerReady, sandbox, refundAtProvider } from '@/server/payments';
 import { intouchCollect, callbackToken } from '@/server/intouch';
+import { importStarterCatalog } from '@/server/catalog-seed';
 import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateDistributor, activatePro, FinanceError } from '@/server/finance';
 import { setOrderStatus, releaseNow } from '@/server/admin';
 import { audit } from '@/server/audit';
@@ -107,6 +108,14 @@ export async function withdrawAction(fd: FormData) {
   if (!(await auth.checkPassword(u, f.password))) back('/espace/retrait', 'e', 'Mot de passe incorrect.');
   try { await requestWithdrawal(u.id, Number(f.amount.replace(',', '.')), u.currency, clean(f.method, 60), clean(f.account, 300)); } catch (e) { back('/espace/retrait', 'e', errMsg(e)); }
   back('/espace/retrait', 'ok', 'Demande de retrait envoyée. Le montant est réservé jusqu\'à son traitement.');
+}
+/* ---------------- Installation : catalogue de départ ---------------- */
+export async function starterCatalogAction() {
+  const u = await staff('roles');
+  const r = await importStarterCatalog();
+  await audit(u.id, 'Catalogue de départ chargé', '', r);
+  revalidatePath('/', 'layout');
+  back('/admin', 'ok', r.cats ? `Catalogue chargé : ${r.cats} rayons et ${r.products} produits.` : 'Le catalogue était déjà en place.');
 }
 /* ---------------- Paiement Orange Money / MTN MoMo (InTouch) ---------------- */
 export async function mobilePayAction(fd: FormData) {

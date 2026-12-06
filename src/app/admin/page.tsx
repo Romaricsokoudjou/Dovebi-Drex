@@ -1,6 +1,10 @@
+import { catalogEmpty } from '@/server/catalog-seed';
+import { starterCatalogAction } from '../actions';
+import { Submit } from '@/components/client';
 import { count, eq, sql, and, isNotNull } from 'drizzle-orm';
 import { db, schema } from '@/db';
-import { PageTitle } from '@/components/ui';
+import { PageTitle, Notice } from '@/components/ui';
+import { can } from '@/server/auth';
 import { PT, fcfa, fmt2 } from '@/lib/shared';
 import { getStats } from '@/server/settings';
 import { guard } from './guard';
@@ -8,8 +12,8 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui';
 import { badges } from './badges';
 import { fmt } from '@/lib/shared';
-export default async function Dash() {
-  await guard('dashboard');
+export default async function Dash({ searchParams }: { searchParams: Promise<{ ok?: string; e?: string }> }) {
+  const me = await guard('dashboard'), sp = await searchParams, empty = await catalogEmpty();
   const [stats] = await Promise.all([getStats()]);
   const [[o], [m], [w], [wd], [fr], [gr], [low]] = await Promise.all([
     db.select({ n: count(), ca: sql<number>`coalesce(sum(case when ${schema.orders.paidAt} is not null and ${schema.orders.status} not in ('annulee','remboursee') then ${schema.orders.totalXaf} else 0 end),0)::bigint`, wait: sql<number>`count(*) filter (where ${schema.orders.status} = 'en_attente_paiement')::int` }).from(schema.orders),
@@ -24,7 +28,8 @@ export default async function Dash() {
   const b = await badges(), [pro] = await db.select().from(schema.settings).where(eq(schema.settings.key, 'pro')), dx = (pro?.value || {}) as { adminXaf?: number; count?: number };
   const todo: [string, string, string, number, string][] = [['/admin/fournisseurs', 'i-store', 'Fournisseurs à vérifier', b['/admin/fournisseurs'], 'NIF et registre de commerce reçus'], ['/admin/identites', 'i-user', 'Identités à vérifier', b['/admin/identites'], 'Pièces officielles reçues'], ['/admin/commandes', 'i-truck', 'Commandes à traiter', b['/admin/commandes'], 'À expédier ou rendez-vous 3 tranches'], ['/admin/retraits', 'i-split', 'Retraits à payer', b['/admin/retraits'], 'Demandes des membres'], ['/admin/stock', 'i-box', 'Produits en rupture', b['/admin/produits'], 'Stock à zéro']];
   const parts: [string, number][] = [['Clients', Number(gr.c)], ['Distributeurs', Number(gr.d)], ['Distributeurs Pro', Number(gr.p)]], tot = parts.reduce((a, x) => a + x[1], 0) || 1;
-  return <><PageTitle t="Gestion" />
+  return <><PageTitle t="Gestion" /><Notice sp={sp} />
+    {empty && can(me, 'roles') ? <form action={starterCatalogAction} className="cl" style={{ padding: 18, marginBottom: 14, display: 'grid', gap: 10 }}><h3>Première mise en service</h3><span className="mut">La boutique est vide. Chargez le catalogue de départ : les rayons et les produits préparés pour Dolvebi. Vous pourrez ensuite tout modifier depuis Produits.</span><Submit className="btn pri">Charger le catalogue de départ</Submit></form> : null}
     <div className="ctl-head"><div><h2>Centre de contrôle</h2><span className="mut">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {m.n} comptes</span></div>
       <div className="chips"><Link className="btn sm pri" href="/admin/produits/nouveau"><Icon id="i-plus" />Nouveau produit</Link><Link className="btn sm" href="/admin/messages"><Icon id="i-mail" />Écrire à tous</Link><Link className="btn sm" href="/admin/parametres"><Icon id="i-gear" />Configurer</Link></div></div>
     <div className="todo">{todo.map(([h, i, t, n, sub]) => <Link key={h} href={h} className={'td' + (n ? ' hot' : '')}><span className="ci"><Icon id={i} /></span><b>{n}</b><span>{t}</span><small>{sub}</small></Link>)}</div>
