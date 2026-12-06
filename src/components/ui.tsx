@@ -7,7 +7,6 @@ import { readAffiliate } from '@/server/orders';
 import { baseUrl } from '@/server/util';
 import type { Product } from '@/server/catalog';
 import { AddToCart, Copy } from './client';
-import { Avail } from './avail';
 import { getSite } from '@/server/settings';
 
 export const Icon = ({ id, className }: { id: string; className?: string }) => <svg className={className}><use href={`#${id}`} /></svg>;
@@ -46,7 +45,7 @@ export async function ProductCard({ p, icon, m }: { p: Product; icon: string; m:
       {o ? <span className="promo-tag"><Icon id="i-tag" />Promotion -{o} %</span> : null}
       {p.priceXaf >= 100000 ? <span className="split3">ou 3 tranches de {m(Math.ceil(p.priceXaf / 3))}, sur rendez-vous</span> : null}
       <Stock p={p} />
-      <div className="pc-add"><AddToCart id={p.id} />{d ? <Copy text={myLink(d.code, p.slug)} label="Copier mon lien" className="btn sm" /> : null}<Avail name={p.name} ref_={productRef(p.id)} tel={site.availTel} wa={site.orderWa} waLink={site.availWa} small /></div></div></article>;
+      <div className="pc-add"><AddToCart id={p.id} />{d ? <Copy text={myLink(d.code, p.slug)} label="Copier mon lien" className="btn sm" /> : null}</div></div></article>;
 }
 export function Rail({ title, href, list, iconOf, m }: { title: string; href?: string; list: Product[]; iconOf: (c: string) => string; m: Fmt }) {
   if (!list.length) return null;
