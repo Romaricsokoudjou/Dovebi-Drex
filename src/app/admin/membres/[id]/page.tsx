@@ -31,7 +31,7 @@ export default async function Fiche({ params, searchParams }: { params: Promise<
     <div className="acc-head cl"><Avatar src={t.avatar} name={t.name} size={72} /><div style={{ display: 'grid', gap: 6 }}><h2 style={{ margin: 0 }}>{t.name}</h2>
       <small className="mut">{t.code} · {t.email} · {t.phone} · WhatsApp {t.whatsapp || '—'} · {t.country} · inscrit le {dDate(t.createdAt)}</small>
       <div className="chips">{pills.map(([c, l]) => <span key={l} className={'pill-st ' + c}>{l}</span>)}</div></div>
-      {can(me, '*') ? <form action={memberAction} style={{ marginLeft: 'auto' }}>{H('block')}<ConfirmButton className="btn sm" message={t.blocked ? 'Débloquer ce compte ?' : 'Bloquer ce compte ? Ses sessions seront fermées.'}>{t.blocked ? 'Débloquer' : 'Bloquer'}</ConfirmButton></form> : null}</div>
+      {can(me, '*') && t.role !== 'superadmin' && t.id !== me.id ? <form action={memberAction} style={{ marginLeft: 'auto' }}>{H('block')}<ConfirmButton className="btn sm" message={t.blocked ? 'Débloquer ce compte ?' : 'Bloquer ce compte ? Ses sessions seront fermées.'}>{t.blocked ? 'Débloquer' : 'Bloquer'}</ConfirmButton></form> : null}</div>
     <div className="kpis" style={{ margin: '14px 0' }}><div className="kpi"><small>Points de la semaine</small><b>{PT((w?.weekCents || 0) + (w?.availableCents || 0))}</b></div><div className="kpi"><small>En attente</small><b>{PT(w?.pendingCents || 0)}</b></div>
       <div className="kpi"><small>Solde disponible</small><b>{fmt2((w?.cashCents || 0) / 100)} $</b></div><div className="kpi"><small>Depuis le début</small><b>{PT(w?.earnedCents || 0)}</b></div></div>
     <div className="acc-grid">
