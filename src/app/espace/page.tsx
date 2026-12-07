@@ -10,7 +10,7 @@ import { KycWarn } from '@/components/kycwarn';
 import { LedgerList } from './ledger';
 export default async function Dashboard() {
   const { u, w, stats, local, week, partner, pro, plan } = await me();
-  const hello = <Link href="/espace/profil" className="dash-hello"><Avatar src={u.avatar} name={u.name} size={52} /><span><b>Bonjour {u.firstName || u.name.split(' ')[0]}</b><small>{u.code} · {pro ? 'Distributeur Pro certifié' : partner ? 'Distributeur' : 'Client'}</small></span></Link>;
+  const hello = <Link href="/espace/profil" className="dash-hello"><Avatar src={u.avatar} name={u.name} size={52} /><span><b>Bonjour {u.firstName || u.name.split(' ')[0]}</b><small>{u.code} · {u.role === 'superadmin' ? 'Super administrateur · racine du réseau' : pro ? 'Distributeur Pro certifié' : partner ? 'Distributeur' : 'Client'}</small></span></Link>;
   if (!partner) {
     const orders = await db.select().from(schema.orders).where(eq(schema.orders.userId, u.id)).orderBy(desc(schema.orders.createdAt)).limit(5);
     return <><PageTitle t="Mon compte" />{hello}

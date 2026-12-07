@@ -815,3 +815,6 @@ button[disabled].btn{opacity:.5;cursor:not-allowed}
 .pw-wrap{position:relative;display:block}.pw-wrap input{width:100%;padding-right:44px}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;color:var(--mut);border-radius:8px;cursor:pointer}
 .pw-eye:hover{color:var(--blk);background:rgba(0,0,0,.05)}
+.pc{position:relative}.pc-edit{position:absolute;top:8px;right:8px;z-index:3;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;background:var(--blk);color:#fff;font-size:12px;font-weight:600}.pc-edit svg{width:14px;height:14px}
+.adm-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-bottom:12px;border-radius:14px;background:var(--blk);color:#fff}.adm-quick>span{display:inline-flex;align-items:center;gap:6px;font-weight:600;margin-right:auto}.adm-quick svg{width:16px;height:16px}.adm-quick form{margin:0}
+.btn.danger{background:#b3261e;color:#fff;border-color:#b3261e}

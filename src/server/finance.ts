@@ -19,6 +19,8 @@ export class FinanceError extends Error {}
 
 /* ---------- Vérification d'identité : condition pour percevoir les commissions ---------- */
 export async function kycValid(userId: string, d: typeof db | Tx = db) {
+  const [u] = await d.select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, userId));
+  if (u?.role === 'superadmin') return true;   // compte racine DREX0001 : aucune pièce demandée
   const [k] = await d.select().from(schema.kyc).where(eq(schema.kyc.userId, userId));
   return !!k && k.status === 'valide' && String(k.expiresOn) >= new Date().toISOString().slice(0, 10);
 }

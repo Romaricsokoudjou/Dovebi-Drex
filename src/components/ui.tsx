@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { money, productRef, PT, isZone, type Currency } from '@/lib/shared';
-import { currentUser } from '@/server/auth';
+import { currentUser, can } from '@/server/auth';
 import { readAffiliate } from '@/server/orders';
 import { baseUrl } from '@/server/util';
 import type { Product } from '@/server/catalog';
@@ -35,8 +35,9 @@ export function Visual({ p, icon, i = 0 }: { p: Product; icon: string; i?: numbe
 export async function distributor() { const u = await currentUser(); if (!u || !u.partnerAt) return null; return (await readAffiliate()) ? null : u; }
 export const myLink = (code: string, slug: string) => `${baseUrl()}/a/${code}/${slug}`;
 export async function ProductCard({ p, icon, m }: { p: Product; icon: string; m: Fmt }) {
-  const o = off(p), d = await distributor();
+  const o = off(p), d = await distributor(), u = await currentUser(), ed = can(u, 'products.edit');
   return <article className="pc">
+    {ed ? <Link className="pc-edit" href={`/admin/produits/${p.id}`} title="Modifier ce produit"><Icon id="i-gear" />Modifier</Link> : null}
     {o ? <span className="badge">-{o} %</span> : null}
     <Link href={`/produit/${p.slug}`}><Visual p={p} icon={icon} /></Link>
     <div className="pc-b"><span className="brand">{p.brand}</span><Link href={`/produit/${p.slug}`}><h3>{p.name}</h3></Link>

@@ -1,3 +1,5 @@
+import { productDeleteAction } from '../../actions';
+import { can } from '@/server/auth';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
@@ -7,7 +9,7 @@ import type { Metadata } from 'next';
 import { ctx } from '@/server/ctx';
 import { productBySlug, productsIn } from '@/server/catalog';
 import { Icon, PageTitle, Rail, Stock, Visual, off, distributor, myLink } from '@/components/ui';
-import { BuyBox, Copy, Share, Gallery } from '@/components/client';
+import { BuyBox, Copy, Share, Gallery, ConfirmButton } from '@/components/client';
 import { PT, productRef } from '@/lib/shared';
 import { baseUrl } from '@/server/util';
 
@@ -35,6 +37,8 @@ export default async function Produit({ params, searchParams }: P) {
   const jsonLd = { '@context': 'https://schema.org', '@type': 'Product', name: p.name, brand: { '@type': 'Brand', name: p.brand }, sku: p.model, description: p.description, image: p.images, offers: { '@type': 'Offer', priceCurrency: 'XAF', price: p.priceXaf, availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder' } };
   return <div className="pg"><PageTitle t={p.brand} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+    {can(user, 'products.edit') ? <div className="adm-quick" data-noi18n><span><Icon id="i-gear" />Gestion du produit</span><Link className="btn sm pri" href={`/admin/produits/${p.id}`}>Modifier (prix, description, photos, stock…)</Link><Link className="btn sm" href="/admin/produits/nouveau">Ajouter un produit</Link>
+      <form action={productDeleteAction}><input type="hidden" name="id" value={p.id} /><ConfirmButton className="btn sm danger" message={`Supprimer définitivement « ${p.name} » ? Les commandes déjà passées restent intactes.`}>Supprimer</ConfirmButton></form></div> : null}
     <nav className="lvl-path" aria-label="Niveaux">{path.map((x, i) => <span key={x.id} style={{ display: 'contents' }}>{i ? <Icon id="i-chev" /> : null}<Link href={`/rayons/${x.id}`}>{x.name}</Link></span>)}</nav>
     <div className="pp"><div className="gal"><Gallery images={gal} alt={p.name} fallback={<Visual p={p} icon={tree.icon(p.categoryId)} i={img} />} /></div>
       <div className="pi"><span className="brand">{p.brand}</span><h1>{p.name}</h1><span className="pid">Identifiant <b>{ref}</b><Copy text={ref} /></span><span className="ref">Réf. fabricant {p.model}{p.warrantyMonths ? ' · Garantie ' + garantie(p.warrantyMonths) : ''}</span>

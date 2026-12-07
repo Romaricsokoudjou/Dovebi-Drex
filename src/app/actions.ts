@@ -248,6 +248,15 @@ export async function stockAction(fd: FormData) {
   await audit(u.id, 'Stock modifié', p!.name, { avant: p!.stock, apres: n });
   revalidatePath('/', 'layout'); back(ret, 'ok', `${p!.name} : ${n ? n + ' en stock' : 'en rupture'}.`);
 }
+export async function productDeleteAction(fd: FormData) {
+  const u = await staff('products.edit'), id = Number(F(fd).id) || 0;
+  const [p] = await db.select({ name: schema.products.name, slug: schema.products.slug }).from(schema.products).where(eq(schema.products.id, id));
+  if (!p) back('/admin/produits', 'e', 'Produit introuvable.');
+  await db.delete(schema.links).where(eq(schema.links.productId, id));
+  await db.delete(schema.products).where(eq(schema.products.id, id));      // les commandes gardent leur copie du produit
+  await audit(u.id, 'Produit supprimé', p!.name, { id });
+  revalidatePath('/', 'layout'); back('/admin/produits', 'ok', `« ${p!.name} » supprimé.`);
+}
 export async function productAction(fd: FormData) {
   const u = await staff('products.stock'), f = F(fd), id = Number(f.id) || 0, full = auth.can(u, 'products.edit');
   if (f.op === 'stock') { await db.update(schema.products).set({ stock: Math.max(0, Number(f.stock) || 0), ...(full && f.price ? { priceXaf: Math.max(0, Number(f.price) || 0) } : {}), ...(full && f.points !== undefined && f.points !== '' ? { pointsCents: Math.max(0, toCents(f.points) || 0) } : {}), updatedAt: new Date() }).where(eq(schema.products.id, id)); await audit(u.id, 'Produit mis à jour', String(id), { stock: f.stock, price: f.price }); back('/admin/produits' + (f.q ? '?q=' + encodeURIComponent(f.q) : ''), 'ok', 'Enregistré.'); }
@@ -273,7 +282,7 @@ export async function productAction(fd: FormData) {
   const variantImages: Record<string, string[]> = {}; for (const l of (f.vimg || '').split('\n')) { const i = l.indexOf(':'); if (i < 1) continue; const k = l.slice(0, i).trim(), urls = l.slice(i + 1).split(/[,\s]+/).map(s => s.trim()).filter(isImageUrl).slice(0, 6); if (k && urls.length) variantImages[k] = urls; }
   let supplierId: string | null = f.supplier || null;
   if (supplierId) { const [sp] = await db.select({ st: schema.suppliers.status }).from(schema.suppliers).where(eq(schema.suppliers.userId, supplierId)); if (sp?.st !== 'valide') supplierId = null; }
-  const v = { variantImages, zones: zones.length === Object.keys(ZONES).length ? [] : zones, supplierId, commissionPct: Math.min(90, Math.max(0, Math.round(Number(f.commission) || 10))), name: clean(f.name, 160), brand: clean(f.brand, 60), model: clean(f.model, 60), categoryId: f.category, description: clean(f.description, 3000), specs, variants, images, priceXaf: Number(f.price) || 0, oldPriceXaf: Number(f.old) || null, costXaf: Number(f.cost) || 0, costEstimated: !!f.estimated, pointsCents: f.points ? toCents(f.points) || 0 : defaultPointsCents(Number(f.price) || 0, await getPlan()), stock: Number(f.stock) || 0, warrantyMonths: Number(f.warranty) || 0, active: !!f.active, updatedAt: new Date() };
+  const v = { variantImages, zones: zones.length === Object.keys(ZONES).length ? [] : zones, supplierId, commissionPct: Math.min(90, Math.max(0, Math.round(Number(f.commission) || 10))), name: clean(f.name, 160), brand: clean(f.brand, 60), model: clean(f.model, 60), categoryId: f.category, description: String(f.description ?? '').trim(), specs, variants, images, priceXaf: Number(f.price) || 0, oldPriceXaf: Number(f.old) || null, costXaf: Number(f.cost) || 0, costEstimated: !!f.estimated, pointsCents: f.points ? toCents(f.points) || 0 : defaultPointsCents(Number(f.price) || 0, await getPlan()), stock: Number(f.stock) || 0, warrantyMonths: Number(f.warranty) || 0, active: !!f.active, updatedAt: new Date() };
   if (!zones.length) back(`/admin/produits/${id || 'nouveau'}`, 'e', 'Choisissez au moins une zone de vente.');
   if (!v.name || !v.brand || !v.categoryId || !v.priceXaf) back(`/admin/produits/${id || 'nouveau'}`, 'e', 'Nom, marque, catégorie et prix sont obligatoires.');
   if (id) await db.update(schema.products).set(v).where(eq(schema.products.id, id));
