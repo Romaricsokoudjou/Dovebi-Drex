@@ -1,4 +1,5 @@
 import { PasswordInput } from '@/components/fields';
+import { Icon } from '@/components/ui';
 import { KycWarn } from '@/components/kycwarn';
 import { desc, eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
@@ -12,7 +13,7 @@ export default async function Retrait({ searchParams }: { searchParams: Promise<
   const list = await db.select().from(schema.withdrawals).where(eq(schema.withdrawals.userId, u.id)).orderBy(desc(schema.withdrawals.createdAt)).limit(30);
   const pending = list.some(r => r.status === 'en_attente');
   return <><PageTitle t="Retraits" /><Notice sp={await searchParams} /><KycWarn userId={u.id} />
-    <form className="form cl" action={withdrawAction} style={{ padding: 18, maxWidth: 620 }}><h3>Demander un retrait</h3>
+    <form className="form cl" action={withdrawAction} style={{ padding: 18, maxWidth: 620 }}><div className="wd-head"><span className="wd-badge"><Icon id="i-withdraw" /></span><h3 style={{ margin: 0 }}>Demander un retrait</h3></div>
       <p className="mut" style={{ margin: 0, fontSize: 14 }}>Depuis votre solde converti ({local(w.cashCents)}), via nos agrégateurs de paiement internationaux. Minimum : {fmt2(plan.minWithdrawUsdCents / 100)} $.</p>
       {pending ? <div className="notice warn">Une demande de retrait est déjà en cours de traitement.</div> : null}
       <label>Montant ({cur})<input name="amount" required inputMode="decimal" /></label>

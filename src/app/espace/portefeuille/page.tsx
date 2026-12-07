@@ -12,6 +12,6 @@ export default async function Wallet({ searchParams }: { searchParams: Promise<{
       <div className="cl" style={{ padding: 18, display: 'grid', gap: 10 }}><h3>Comment fonctionne votre solde</h3>
         <ol className="mut" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14 }}><li>Une vente payée crée des points <b>en attente</b>.</li><li>À la livraison, ils passent dans les <b>points de la semaine</b>.</li><li>Chaque lundi à 00 h (UTC), la semaine est clôturée : les points sont convertis au taux fixe (1 PT = 1 $) en {cur} et ajoutés à votre <b>solde disponible</b>.</li></ol></div>
       <div className="cl" style={{ padding: 18, display: 'grid', gap: 10 }}><h3>Solde disponible ({cur})</h3><b style={{ fontSize: 28 }}>{local(w.cashCents)}</b><small className="mut">soit {fmt2(w.cashCents / 100)} $</small>
-        <Link className="btn pri" href="/espace/retrait"><Icon id="i-truck" />Demander un retrait</Link><Link className="btn" href="/espace/transfert"><Icon id="i-split" />Transférer à un membre</Link></div></div>
+        <Link className="btn pri" href="/espace/retrait"><Icon id="i-withdraw" />Demander un retrait</Link><Link className="btn" href="/espace/transfert"><Icon id="i-split" />Transférer à un membre</Link></div></div>
     <div className="sec-h"><h2>Semaines clôturées</h2></div><div className="cl" style={{ padding: 14 }}><ClosesTable closes={closes} local={local} /></div></>;
 }
