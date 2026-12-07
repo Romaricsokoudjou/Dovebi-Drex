@@ -1,3 +1,6 @@
+import { db, schema } from '@/db';
+import { eq } from 'drizzle-orm';
+import { usdLocal } from '@/lib/shared';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
@@ -25,6 +28,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const affMode = !user && !!c.get('dv_aff')?.value;
   void baseUrl;
   const zone = await getCur();
+  const [w] = user ? await db.select({ c: schema.wallets.cashCents }).from(schema.wallets).where(eq(schema.wallets.userId, user.id)) : [];
+  const bal = user ? usdLocal(Number(w?.c || 0), zone) : '';
   return <html lang="fr" data-zone={zone} data-locked={user ? '1' : undefined}><head>
     {/* eslint-disable-next-line @next/next/no-sync-scripts */}
     <script src="/zone.js" />
@@ -36,6 +41,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   </head><body>
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs dangerouslySetInnerHTML={{ __html: SPRITE }} /></svg>
     {process.env.PAYMENT_SANDBOX === 'true' ? <div className="banner" style={{ background: '#ffb347' }}>Environnement de recette : les paiements sont simulés.</div> : null}
-    <Suspense><Shell me={user ? { name: user.firstName || user.name.split(' ')[0], avatar: user.avatar, code: user.code } : null} member={!!user} staff={isStaff(user)} affMode={affMode} banner={camp ? (camp.banner || `${camp.name} : −${camp.pct} % ${camp.cats.length ? 'sur une sélection de rayons' : 'sur toute la boutique'}${camp.until ? ` jusqu'au ${new Date(camp.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}`) : site.banner} cur={zone}>{children}</Shell></Suspense>
+    <Suspense><Shell me={user ? { name: user.firstName || user.name.split(' ')[0], avatar: user.avatar, code: user.code, bal } : null} member={!!user} staff={isStaff(user)} affMode={affMode} banner={camp ? (camp.banner || `${camp.name} : −${camp.pct} % ${camp.cats.length ? 'sur une sélection de rayons' : 'sur toute la boutique'}${camp.until ? ` jusqu'au ${new Date(camp.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}`) : site.banner} cur={zone}>{children}</Shell></Suspense>
   </body></html>;
 }

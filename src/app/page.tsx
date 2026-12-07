@@ -3,7 +3,7 @@ import { desc } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { ctx } from '@/server/ctx';
 import { activeProducts } from '@/server/catalog';
-import { Icon, Rail, Visual, VideoBlock, off } from '@/components/ui';
+import { Icon, Rail, Visual, off } from '@/components/ui';
 import { AddToCart } from '@/components/client';
 import { fmt, fmt2, RATE_XAF } from '@/lib/shared';
 import { LEGAL } from '@/lib/legal';
@@ -28,23 +28,25 @@ export default async function Landing() {
     ['Peut-on payer en espèces ?', "Non. Pour votre sécurité, aucun paiement n'est remis en espèces à qui que ce soit. Tous les règlements passent par nos partenaires de paiement, et une quittance vous est envoyée par e-mail."],
   ];
   return <div className="lp">
-    <section className="lp-hero"><div><h1>Achetez. Recommandez. <em>Gagnez sur chaque vente.</em></h1>
-      <p>Des produits neufs et garantis dans plus de 500 rayons, livrés chez vous. Et pour ceux qui recommandent : des points sur chaque vente, convertis chaque semaine.</p>
-      <div className="lp-cta"><Link className="btn pri" href="/rayons">Voir les rayons</Link>{user ? null : <Link className="btn ghost" href="/inscription">Créer mon compte</Link>}</div></div>
-      <VideoBlock src={site.video} poster={site.poster} /></section>
-    <section className="sec"><div className="sec-h"><h2>Découvrez tous les rayons. <span>Plus de 500 catégories.</span></h2><Link href="/rayons">Tout voir</Link></div>
-      <div className="cat-strip">{tops.slice(0, 14).map(x => <Link key={x.r.id} className="cs" href={`/rayons/${x.r.id}`}><span className="cs-i"><Icon id={'c-' + x.r.icon} /></span><b>{x.r.name}</b><small>À partir de {m(x.min)}</small></Link>)}</div></section>
-    <Rail title="Les nouveautés" href="/recherche" list={fresh} iconOf={tree.icon} m={m} />
+    {/* Onglets de catégories à icônes, défilants */}
+    <nav className="cat-tabs" aria-label="Catégories"><Link href="/" className="on"><Icon id="i-home" />Populaires</Link><Link href="/promotions"><Icon id="i-tag" />Promos</Link>
+      {tops.slice(0, 12).map(x => <Link key={x.r.id} href={`/rayons/${x.r.id}`}><Icon id={'c-' + x.r.icon} />{x.r.name.split(/ et | & |,/)[0]}</Link>)}<Link href="/rayons"><Icon id="i-grid" />Tout</Link></nav>
+    <section className="promo-hero"><div><small>Dolvebi</small><h1>Achetez. Recommandez. <em>Gagnez sur chaque vente.</em></h1>
+      <div className="lp-cta"><Link className="btn pri sm" href="/rayons">Voir les rayons</Link>{user ? null : <Link className="btn ghost sm" href="/inscription">Créer mon compte</Link>}</div></div></section>
+    <Rail title="Les nouveautés" href="/recherche" list={fresh} iconOf={tree.icon} m={m} icon="i-play" />
+    {tops.slice(0, 6).map(x => { const ids = new Set(tree.descendants(x.r.id)), l = ps.filter(p => ids.has(p.categoryId) && p.stock > 0).sort((a, b) => b.id - a.id).slice(0, 10); return l.length >= 3 ? <Rail key={x.r.id} title={x.r.name} href={`/rayons/${x.r.id}`} list={l} iconOf={tree.icon} m={m} icon={'c-' + x.r.icon} /> : null; })}
     {feat.length ? <section className="sec"><div className="sec-h"><h2>Mises en avant.</h2></div><div className="feat2">{feat.map((p, k) => <article key={p.id} className={'feat' + (k ? '' : ' dk')}><div className="ft-t"><small>{p.brand}</small><h3>{p.name}</h3><p>À partir de {m(p.priceXaf)}</p>
       <div className="ft-b"><AddToCart id={p.id} /><Link className="btn ghost" href={`/produit/${p.slug}`}>En savoir plus</Link></div></div><Link className="ft-v" href={`/produit/${p.slug}`}><Visual p={p} icon={tree.icon(p.categoryId)} /></Link></article>)}</div></section> : null}
-    <Rail title="Tendances du moment" href="/promotions" list={deals} iconOf={tree.icon} m={m} />
+    {deals.length ? <h2 className="big-h">Le meilleur en promotions</h2> : null}
+    <Rail title="Promotions" href="/promotions" list={deals} iconOf={tree.icon} m={m} icon="i-tag" />
     <section className="sec"><div className="sec-h"><h2>Dolvebi. <span>Nos services et plus encore.</span></h2></div><div className="svc">
       <Link className="sv" href="/suivi"><span><Icon id="i-truck" /></span><b>Livraison suivie</b><small>Chaque étape de votre colis, en temps réel.</small></Link>
       <Link className="sv" href="/legal/cgv"><span><Icon id="i-split" /></span><b>Paiement en 3 tranches</b><small>Dès 100 000 FCFA, sur rendez-vous au bureau.</small></Link>
       <Link className="sv" href="/legal/remboursement"><span><Icon id="i-check" /></span><b>Garantie et service après-vente</b><small>Produits neufs, quittance par e-mail.</small></Link>
       {waNum.length >= 8 ? <a className="sv" target="_blank" rel="noopener" href={`https://wa.me/${waNum}`}><span><Icon id="i-chat" /></span><b>Conseil sur WhatsApp</b><small>Une question avant d&apos;acheter ? Écrivez-nous.</small></a> : null}
       <Link className="sv" href="/vendre"><span><Icon id="i-store" /></span><b>Devenir fournisseur</b><small>Nous vendons, vous livrez le stock.</small></Link></div></section>
-    <Rail title="Sélection d'accessoires" href="/recherche" list={acc} iconOf={tree.icon} m={m} />
+    <h2 className="big-h">Le meilleur en accessoires</h2>
+    <Rail title="Petits prix" href="/recherche" list={acc} iconOf={tree.icon} m={m} icon="i-cart" />
     <section className="sec"><div className="sec-h"><h2>Pourquoi acheter chez Dolvebi.</h2></div><div className="why">
       <div><b><Icon id="i-split" />Paiement sécurisé</b><small>Carte, mobile money ou virement via nos partenaires. Jamais d&apos;espèces.</small></div>
       <div><b><Icon id="i-coin" />Prix dans votre devise</b><small>FCFA, euro ou dollar, détectés automatiquement.</small></div>

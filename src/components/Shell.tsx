@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getCart, Toaster } from './client';
 
-type Me = { name: string; avatar: string | null; code: string } | null;
+type Me = { name: string; avatar: string | null; code: string; bal?: string } | null;
 type Props = { children: ReactNode; me: Me; member: boolean; staff: boolean; affMode: boolean; banner: string; cur: string };
 const TABROOTS = ['/', '/rayons', '/recherche', '/panier', '/espace', '/promotions'];
 
@@ -24,7 +24,9 @@ export default function Shell({ children, me, member, staff, affMode, banner, cu
   useEffect(() => { const t1 = setTimeout(() => setProg(60), 250), t2 = setTimeout(() => setProg(100), 900), t3 = setTimeout(() => setSplash(false), 1300); return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); }; }, []);
   useEffect(() => { setTitle(document.querySelector('[data-page-title]')?.getAttribute('data-page-title') || ''); setAnim('enter'); const t = setTimeout(() => setAnim(''), 300); window.scrollTo(0, 0); return () => clearTimeout(t); }, [path]);
   const tab = tabOf(path), root = TABROOTS.includes(path);
-  const tabs: [string, string, string][] = [['/', 'Accueil', 'i-home'], ['/rayons', 'Rayons', 'i-grid'], ['/recherche', 'Recherche', 'i-search'], ['/panier', 'Panier', 'i-cart'], ...(affMode ? [] : [['/espace', 'Espace', 'i-user'] as [string, string, string]])];
+  // Barre du bas : 2 onglets, bouton central surélevé (panier), 2 onglets
+  const tabs: [string, string, string][] = affMode ? [['/', 'Accueil', 'i-home'], ['/rayons', 'Rayons', 'i-grid'], ['/panier', 'Panier', 'i-cart'], ['/recherche', 'Recherche', 'i-search'], ['/suivi', 'Suivi', 'i-truck']]
+    : [['/', 'Accueil', 'i-home'], ['/rayons', 'Rayons', 'i-grid'], ['/panier', 'Panier', 'i-cart'], [member ? '/espace/commandes' : '/suivi', member ? 'Commandes' : 'Suivi', 'i-clock'], ['/espace', 'Menu', 'i-menu']];
   const rail: ([string, string, string] | 0)[] = [['/', 'Accueil', 'i-home'], ['/rayons', 'Rayons', 'i-grid'], ['/recherche', 'Recherche', 'i-search'], ['/panier', 'Panier', 'i-cart'],
     ...(affMode ? [] : [0, ['/espace', 'Mon espace', 'i-user'], ['/espace/portefeuille', 'Portefeuille', 'i-coin'], ['/espace/liens', 'Liens affiliés', 'i-store'], ['/espace/parrainage', 'Parrainage', 'i-users']] as ([string, string, string] | 0)[]),
     ...(staff ? [0, ['/admin', 'Gestion', 'i-gear']] as ([string, string, string] | 0)[] : [])];
@@ -51,13 +53,17 @@ export default function Shell({ children, me, member, staff, affMode, banner, cu
         <header className="appbar">
           {!root ? <button className="ic-btn" aria-label="Retour" onClick={() => (window.history.length > 1 ? router.back() : router.push('/'))}><svg><use href="#i-back" /></svg></button> : null}
           {title ? <h1 className="ab-title">{title}</h1> : null}
-          {root && !title ? <Link href="/" className="ab-logo" aria-label="Dolvebi, accueil"><img src="/img/logo.png" alt="Dolvebi" width={111} height={27} /></Link> : null}
+          {root && !title ? <>
+            {me ? <Link href="/espace/portefeuille" className="ab-bal" aria-label="Mon solde"><span className="plus"><svg><use href="#i-plus" /></svg></span>{me.bal || '0'}</Link>
+              : <Link href="/connexion" className="ab-bal" aria-label="Se connecter"><span className="plus"><svg><use href="#i-user" /></svg></span>Connexion</Link>}
+            <Link href="/" className="ab-logo center" aria-label="Dolvebi, accueil"><img src="/img/logo.png" alt="Dolvebi" width={111} height={27} /></Link>
+            <Link href="/recherche" className="ic-btn ab-search" aria-label="Rechercher"><svg><use href="#i-search" /></svg></Link></> : null}
         </header>
         {banner ? <div className="banner">{banner}</div> : null}
         <main id="app" className={anim}>{children}</main>
       </div>
     </div>
-    <nav className="tabbar" aria-label="Onglets" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>{tabs.map(([h, l, i]) => <Link key={h} href={h} className={tab === h ? 'on' : ''} aria-current={tab === h ? 'page' : undefined}><svg><use href={'#' + i} /></svg>{h === '/panier' ? cnt : null}{l}</Link>)}</nav>
+    <nav className="tabbar" aria-label="Onglets" style={{ gridTemplateColumns: `repeat(${tabs.length},1fr)` }}>{tabs.map(([h, l, i]) => <Link key={h} href={h} className={((h === '/espace' ? tab === '/espace' && !/^\/(espace\/commandes|suivi)/.test(path) : h === '/' || h === '/rayons' || h === '/panier' ? tab === h : path.startsWith(h)) ? 'on' : '') + (h === '/panier' ? ' fab' : '')} aria-current={tab === h ? 'page' : undefined}>{h === '/panier' ? <span className="fab-c"><svg><use href={'#' + i} /></svg>{cnt}</span> : <svg><use href={'#' + i} /></svg>}{l}</Link>)}</nav>
     <Toaster />
   </>;
 }
