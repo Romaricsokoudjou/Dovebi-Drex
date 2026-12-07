@@ -44,7 +44,6 @@ export async function ProductCard({ p, icon, m }: { p: Product; icon: string; m:
       <span className="pc-id">{productRef(p.id)}</span>
       <div className="pc-pr"><span className="price">{m(p.priceXaf)}</span>{o ? <span className="pr-old">{m(p.oldPriceXaf!)}</span> : null}{d ? <span className="pts-chip" title="Points générés par vente">{PT(p.pointsCents)}</span> : null}</div>
       {o ? <span className="promo-tag"><Icon id="i-tag" />Promotion -{o} %</span> : null}
-      {p.priceXaf >= 100000 ? <span className="split3">ou 3 tranches de {m(Math.ceil(p.priceXaf / 3))}, sur rendez-vous</span> : null}
       <Stock p={p} />
       <div className="pc-add"><AddToCart id={p.id} />{d ? <Copy text={myLink(d.code, p.slug)} label="Copier mon lien" className="btn sm" /> : null}</div></div></article>;
 }

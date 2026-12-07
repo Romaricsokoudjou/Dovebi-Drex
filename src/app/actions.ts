@@ -15,14 +15,16 @@ import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateD
 import { setOrderStatus, releaseNow } from '@/server/admin';
 import { audit } from '@/server/audit';
 import { getSite, getPlan, setSetting } from '@/server/settings';
-import { clean, toCents, clientIp, baseUrl, memberCode, newId } from '@/server/util';
+import { clean, toCents, clientIp, baseUrl, memberCode, newId, orderRef } from '@/server/util';
 import bcrypt from 'bcryptjs';
 import { limited } from '@/server/rate';
 import { sendEmail, simpleEmail } from '@/server/email';
 import { saveImage, dropLocal, isImageUrl, UploadError } from '@/server/storage';
 import { savePrivate, dropPrivate } from '@/server/private';
 import { sql } from 'drizzle-orm';
-import { DEFAULT_PLAN, PROVIDERS, phoneOf, defaultPointsCents, ZONES, ROOT_CODE, mondayISO } from '@/lib/shared';
+import { DEFAULT_PLAN, PROVIDERS, phoneOf, defaultPointsCents, ZONES, ROOT_CODE, mondayISO, ECHELON_PCT, echelonPrice, isEchelonnable } from '@/lib/shared';
+import { unitPrice } from '@/lib/cart';
+import { productBySlug } from '@/server/catalog';
 import type { Tracking } from '@/db/schema';
 
 const F = (fd: FormData) => Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : ''])) as Record<string, string>;
@@ -71,7 +73,7 @@ export async function resetAction(fd: FormData) {
 export async function checkoutAction(fd: FormData) {
   const f = F(fd), user = await auth.currentUser();
   if (!f.cgv) back('/commande', 'e', 'Vous devez accepter les conditions générales de vente.');
-  if (f.provider !== 'tranches' && !providerReady(f.provider)) back('/commande', 'e', 'Ce mode de paiement n\'est pas encore disponible. Choisissez-en un autre.');
+  if (!providerReady(f.provider)) back('/commande', 'e', 'Ce mode de paiement n\'est pas encore disponible. Choisissez-en un autre.');
   const phone = phoneOf(f.phone_cc, f.phone_num), whatsapp = phoneOf(f.wa_cc, f.wa_num);
   if (!phone || !whatsapp) back('/commande', 'e', 'Indiquez un numéro d\'appel et un numéro WhatsApp valides, avec le pays.');
   const firstName = auth.capWords(clean(f.firstName, 50)), lastName = auth.capWords(clean(f.lastName, 50));
@@ -110,6 +112,52 @@ export async function withdrawAction(fd: FormData) {
   if (!(await auth.checkPassword(u, f.password))) back('/espace/retrait', 'e', 'Mot de passe incorrect.');
   try { await requestWithdrawal(u.id, Number(f.amount.replace(',', '.')), u.currency, clean(f.method, 60), clean(f.account, 300)); } catch (e) { back('/espace/retrait', 'e', errMsg(e)); }
   back('/espace/retrait', 'ok', 'Demande de retrait envoyée. Le montant est réservé jusqu\'à son traitement.');
+}
+/* ---------------- Paiement échelonné (iPhone) : demande → validation par la direction → collaborateur délégué ---------------- */
+export async function installmentRequestAction(fd: FormData) {
+  const f = F(fd), slug = clean(f.slug, 120), back_ = `/echelonnement/${slug}`;
+  const p = await productBySlug(slug);
+  if (!p || !isEchelonnable(p)) back('/rayons', 'e', 'Le paiement échelonné n\'est proposé que pour les iPhone.');
+  if (await limited('echelon:' + (await clientIp()), 5, 3600)) back(back_, 'e', 'Trop de demandes. Réessayez plus tard.');
+  const phone = phoneOf(f.phone_cc, f.phone_num), wa = phoneOf(f.wa_cc, f.wa_num), email = clean(f.email, 120).toLowerCase();
+  if (!f.ok || !phone || !wa || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !f.firstName || !f.address) back(back_, 'e', 'Renseignez vos coordonnées complètes, dont vos numéros d\'appel et WhatsApp.');
+  const sel: Record<string, string> = {}; for (const g of p!.variants) { const v = f['v:' + g.k]; if (g.o.some(o => o[0] === v && !(o.length > 2 && o[2] === 0))) sel[g.k] = v; }
+  const cash = unitPrice(p!.priceXaf, p!.variants, sel), unit = echelonPrice(cash);
+  const user = await auth.currentUser(), aff = await readAffiliate();
+  let affiliateId: string | null = null;
+  if (aff?.code) { const [a] = await db.select().from(schema.users).where(eq(schema.users.code, aff.code)); if (a && a.partnerAt && !a.blocked && a.id !== user?.id) affiliateId = a.id; }
+  const id = newId(), ref = orderRef(), name = `${auth.capWords(f.firstName)} ${auth.capWords(f.lastName || '')}`.trim();
+  await db.insert(schema.orders).values({ id, ref, userId: user?.id || null, buyerName: name, buyerEmail: email, buyerPhone: phone!, buyerWhatsapp: wa!, buyerCountry: clean(f.country, 60), address: clean(f.address, 200), zone: '', note: `Paiement échelonné demandé (+${ECHELON_PCT} %, prix comptant ${cash} FCFA). ${clean(f.note, 800)}`.trim(),
+    items: [{ productId: p!.id, slug: p!.slug, name: p!.name, sel, qty: 1, unitXaf: unit, costXaf: p!.costXaf, pointsCents: p!.pointsCents }], subtotalXaf: unit, totalXaf: unit, payMethod: 'tranches', status: 'rdv_a_fixer',
+    affiliateId, via: affiliateId ? 'lien' : '', linkId: aff?.linkId || null, pointsCents: p!.pointsCents, buyerIp: await clientIp(), tracking: { steps: [{ st: 'recue', d: new Date().toISOString() }] } });
+  const bosses = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, 'superadmin'));
+  for (const b of bosses) await db.insert(schema.notifications).values({ userId: b.id, body: `Nouvelle demande de paiement échelonné ${ref} : ${p!.name} pour ${name}. À valider dans Gestion → Paiements échelonnés.` });
+  await sendEmail(email, `Votre demande de paiement échelonné ${ref}`, simpleEmail(`Demande ${ref} reçue`, `Bonjour ${auth.capWords(f.firstName)},\nNous avons bien reçu votre demande de paiement échelonné pour ${p!.name} (${unit.toLocaleString('fr-FR')} FCFA, soit le prix comptant majoré de ${ECHELON_PCT} %).\nElle est en cours d'étude. Si elle est acceptée, un conseiller Dolvebi vous contactera pour convenir des échéances et signer le contrat.\nAucun paiement en espèces n'est jamais demandé.`));
+  await audit(user?.id || null, 'Demande de paiement échelonné', ref, { produit: p!.name, total: unit });
+  redirect(`/suivi/${ref}?e=${encodeURIComponent(email)}`);
+}
+export async function installmentDecisionAction(fd: FormData) {
+  const u = await staff('orders.view'), f = F(fd), back_ = '/admin/echelonnements';
+  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, f.id));
+  if (!o || o.payMethod !== 'tranches') back(back_, 'e', 'Demande introuvable.');
+  const boss = auth.can(u, 'roles');
+  if (f.op === 'valider' || f.op === 'refuser' || f.op === 'deleguer') {
+    if (!boss) back(back_, 'e', 'Seul le super administrateur valide et délègue les demandes.');
+    if (f.op === 'refuser') { try { await setOrderStatus(u.id, o!.id, 'annulee', await clientIp()); } catch (e) { back(back_, 'e', errMsg(e)); } back(back_, 'ok', `Demande ${o!.ref} refusée.`); }
+    const [d] = f.agent ? await db.select().from(schema.users).where(eq(schema.users.id, f.agent)) : [];
+    if (!d || d.role === 'membre') back(back_, 'e', 'Choisissez le collaborateur qui contactera le client.');
+    if (o!.status === 'rdv_a_fixer') { try { await setOrderStatus(u.id, o!.id, 'contrat_signe', await clientIp()); } catch (e) { back(back_, 'e', errMsg(e)); } }
+    await db.update(schema.orders).set({ assignedTo: d!.id }).where(eq(schema.orders.id, o!.id));
+    await db.insert(schema.notifications).values({ userId: d!.id, body: `Paiement échelonné ${o!.ref} : contactez ${o!.buyerName} (${o!.buyerPhone}, WhatsApp ${o!.buyerWhatsapp}) pour ${o!.items[0]?.name || 'sa commande'}. Détails dans Gestion → Paiements échelonnés.` });
+    await audit(u.id, 'Paiement échelonné délégué', o!.ref, { a: d!.code });
+    back(back_, 'ok', `Demande ${o!.ref} validée et confiée à ${d!.firstName || d!.name}.`);
+  }
+  if (f.op === 'payee') {
+    if (!boss && o!.assignedTo !== u.id) back(back_, 'e', 'Cette demande n\'est pas la vôtre.');
+    try { await setOrderStatus(u.id, o!.id, 'payee', await clientIp()); } catch (e) { back(back_, 'e', errMsg(e)); }
+    back(back_, 'ok', `Commande ${o!.ref} marquée payée.`);
+  }
+  back(back_, 'ok', 'Aucune modification.');
 }
 /* ---------------- Campagnes (Black Friday, soldes…) ---------------- */
 export async function campaignAction(fd: FormData) {

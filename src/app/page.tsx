@@ -41,7 +41,7 @@ export default async function Landing() {
     <Rail title="Promotions" href="/promotions" list={deals} iconOf={tree.icon} m={m} icon="i-tag" />
     <section className="sec"><div className="sec-h"><h2>Dolvebi. <span>Nos services et plus encore.</span></h2></div><div className="svc">
       <Link className="sv" href="/suivi"><span><Icon id="i-truck" /></span><b>Livraison suivie</b><small>Chaque étape de votre colis, en temps réel.</small></Link>
-      <Link className="sv" href="/legal/cgv"><span><Icon id="i-split" /></span><b>Paiement en 3 tranches</b><small>Dès 100 000 FCFA, sur rendez-vous au bureau.</small></Link>
+      <Link className="sv" href="/legal/cgv"><span><Icon id="i-split" /></span><b>Paiement sécurisé</b><small>Une seule fois, en ligne, avec quittance par e-mail.</small></Link>
       <Link className="sv" href="/legal/remboursement"><span><Icon id="i-check" /></span><b>Garantie et service après-vente</b><small>Produits neufs, quittance par e-mail.</small></Link>
       {waNum.length >= 8 ? <a className="sv" target="_blank" rel="noopener" href={`https://wa.me/${waNum}`}><span><Icon id="i-chat" /></span><b>Conseil sur WhatsApp</b><small>Une question avant d&apos;acheter ? Écrivez-nous.</small></a> : null}
       <Link className="sv" href="/vendre"><span><Icon id="i-store" /></span><b>Devenir fournisseur</b><small>Nous vendons, vous livrez le stock.</small></Link></div></section>

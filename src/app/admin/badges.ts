@@ -4,7 +4,7 @@ export async function badges() {
   const [[sup], [kyc], [ord], [wd], [fr], [stk]] = await Promise.all([
     db.select({ n: count() }).from(schema.suppliers).where(eq(schema.suppliers.status, 'en_attente')),
     db.select({ n: count() }).from(schema.kyc).where(eq(schema.kyc.status, 'en_attente')),
-    db.select({ n: count() }).from(schema.orders).where(inArray(schema.orders.status, ['payee', 'rdv_a_fixer'])),
+    db.select({ n: count() }).from(schema.orders).where(inArray(schema.orders.status, ['payee'])),
     db.select({ n: count() }).from(schema.withdrawals).where(eq(schema.withdrawals.status, 'en_attente')),
     db.select({ n: count() }).from(schema.fraudFlags).where(eq(schema.fraudFlags.resolved, false)),
     db.select({ n: count() }).from(schema.products).where(and(eq(schema.products.active, true), lte(schema.products.stock, 0))),

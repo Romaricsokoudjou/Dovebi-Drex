@@ -136,6 +136,7 @@ export const orders = pgTable('orders', {
   buyerIp: text('buyer_ip').notNull().default(''),
   paidAt: ts('paid_at'),
   deliveredAt: ts('delivered_at'),
+  assignedTo: text('assigned_to'),               // collaborateur chargé de contacter le client (paiement échelonné)
   tracking: jsonb('tracking').$type<Tracking>().notNull().default({}),
   createdAt: created(),
 }, t => [uniqueIndex('orders_ref_uq').on(t.ref), index('orders_user_idx').on(t.userId), index('orders_aff_idx').on(t.affiliateId)]);

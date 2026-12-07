@@ -47,7 +47,7 @@ export const networkCents = (saleXaf: number, g: number, plan: Pick<Plan, 'gens'
 export const weekEnd = (mon = mondayISO()) => { const d = new Date(mon + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); };
 export const dDate = (d: string | Date) => new Date(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00Z' : d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
-export const ORDER_STATUS: Record<string, string> = { en_attente_paiement: 'En attente de paiement', rdv_a_fixer: 'Rendez-vous à fixer (3 tranches)', contrat_signe: 'Contrat signé (3 tranches)', payee: 'Payée', en_preparation: 'En préparation', expediee: 'Expédiée', en_livraison: 'En cours de livraison', livree: 'Livrée', annulee: 'Annulée', remboursee: 'Remboursée' };
+export const ORDER_STATUS: Record<string, string> = { en_attente_paiement: 'En attente de paiement', rdv_a_fixer: 'Demande d\'échelonnement à valider', contrat_signe: 'Échelonnement validé · contact en cours', payee: 'Payée', en_preparation: 'En préparation', expediee: 'Expédiée', en_livraison: 'En cours de livraison', livree: 'Livrée', annulee: 'Annulée', remboursee: 'Remboursée' };
 /* Étapes du suivi de livraison affichées au client */
 export const TRACK_STEPS: [string, string][] = [['recue', 'Commande reçue'], ['payee', 'Payée'], ['en_preparation', 'En préparation'], ['expediee', 'Expédiée'], ['en_livraison', 'En cours de livraison'], ['livree', 'Livrée']];
 export const trackIndex = (st: string) => ({ en_attente_paiement: 0, rdv_a_fixer: 0, contrat_signe: 0, payee: 1, en_preparation: 2, expediee: 3, en_livraison: 4, livree: 5 } as Record<string, number>)[st] ?? -1;
@@ -58,7 +58,11 @@ export const swatchOf = (n: string) => SWATCH[n] || (Object.entries(SWATCH).sort
 export const isColorGroup = (k: string) => /^(couleur|coloris|teinte)/i.test(k);
 export const variantOrder = (k: string) => isColorGroup(k) ? 0 : /^mod[eè]le/i.test(k) ? 1 : /^(capacit|stockage|m[ée]moire)/i.test(k) ? 2 : 3;
 export const PROVIDERS: Record<string, string> = { cinetpay: 'CinetPay — mobile money et carte bancaire', intouch: 'Orange Money ou MTN MoMo (Cameroun)', flutterwave: 'Flutterwave — carte, mobile money, virement', stripe: 'Stripe — carte bancaire internationale' };
-export const PAY_LABEL = (k: string) => k === 'tranches' ? 'Paiement en 3 tranches (sur rendez-vous)' : PROVIDERS[k] || k;
+export const PAY_LABEL = (k: string) => k === 'tranches' ? 'Paiement échelonné (après validation)' : PROVIDERS[k] || k;
+/* Paiement échelonné : réservé aux iPhone, sur demande validée par le super administrateur ; +40 % sur le prix. */
+export const ECHELON_PCT = 40;
+export const isEchelonnable = (p: { name: string; brand?: string }) => /\biphone\b/i.test(p.name);
+export const echelonPrice = (xaf: number) => Math.ceil(xaf * (100 + ECHELON_PCT) / 100 / 100) * 100;
 export const TRANCHES_MIN = 100000;
 export function mondayISO(d = new Date()) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); }
 

@@ -10,7 +10,7 @@ import { ctx } from '@/server/ctx';
 import { productBySlug, productsIn } from '@/server/catalog';
 import { Icon, PageTitle, Rail, Stock, Visual, off, distributor, myLink } from '@/components/ui';
 import { BuyBox, Copy, Share, Gallery, ConfirmButton } from '@/components/client';
-import { PT, productRef } from '@/lib/shared';
+import { PT, productRef, ECHELON_PCT, echelonPrice, isEchelonnable } from '@/lib/shared';
 import { baseUrl } from '@/server/util';
 
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ onglet?: string; img?: string }> };
@@ -46,8 +46,8 @@ export default async function Produit({ params, searchParams }: P) {
         {o ? <div><span className="pr-old" style={{ marginLeft: 0 }}>{m(p.oldPriceXaf!)}</span>{d ? <span className="pts-chip">{PT(p.pointsCents)}</span> : null}</div> : d ? <div><span className="pts-chip" style={{ marginLeft: 0 }}>{PT(p.pointsCents)} par vente</span></div> : null}
         {o ? <span className="promo-tag" style={{ marginTop: 6 }}><Icon id="i-tag" />Promotion -{o} % sur le prix habituel</span> : null}
         <BuyBox id={p.id} base={p.priceXaf} variants={p.variants} vimg={p.variantImages} rate={rate} sym={sym} dec={dec} />
+        {isEchelonnable(p) ? <Link href={`/echelonnement/${p.slug}`} className="echelon-card"><Icon id="i-split" /><span><b>Paiement échelonné possible</b><small>{m(echelonPrice(p.priceXaf))} au total (+{ECHELON_PCT} %), sur demande validée par Dolvebi. Un conseiller vous contacte.</small></span><Icon id="i-chev" /></Link> : null}
         <Stock p={p} />
-        {p.priceXaf >= 100000 ? <div className="split3" style={{ display: 'block', marginTop: 6 }}>ou 3 tranches de {m(Math.ceil(p.priceXaf / 3))}, contrat signé au bureau sur rendez-vous</div> : null}
         <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
           {waOrder ? <a className="btn full wa-btn" target="_blank" rel="noopener noreferrer" href={waOrder}><Icon id="i-chat" />Commander via WhatsApp</a> : null}
                     {d ? <div className="mylink"><b><Icon id="i-coin" />Votre lien pour ce produit</b><small>Chaque vente passée par ce lien vous rapporte {PT(p.pointsCents)}, validés à la livraison.</small>

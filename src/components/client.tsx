@@ -37,7 +37,6 @@ export function BuyBox({ id, base, variants, vimg = {}, rate, sym, dec }: { id: 
   const buy = (go: boolean) => { if (soldOut) return toast('Cette option est épuisée'); add(id, sel, q); if (go) router.push('/commande'); else toast('Ajouté au panier'); };
   return <>
     <div style={{ marginTop: 10 }}><span className="price">{m(unit)}</span></div>
-    {unit >= 100000 ? <div className="split3" style={{ display: 'block' }}>ou 3 versements de {m(Math.ceil(unit / 3))}, sans frais</div> : null}
     <div className="pbox">
       {vs.map(g => <div className="vgrp" key={g.k}><h4 className="vh">{g.k} <span>· {sel[g.k]}</span></h4>
         {isColorGroup(g.k) ? <div className="vsw" role="radiogroup" aria-label={g.k}>{g.o.map(o => <button type="button" key={o[0]} role="radio" aria-checked={sel[g.k] === o[0]} title={o[0] + (out(o) ? ' · épuisé' : '')} aria-label={o[0]} disabled={out(o)} className={sel[g.k] === o[0] ? 'on' : ''} onClick={() => pick(g.k, o[0])}><i style={{ background: SW[o[0]] || swatchOf(o[0]) }} /></button>)}</div>
