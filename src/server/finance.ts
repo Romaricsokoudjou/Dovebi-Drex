@@ -69,6 +69,13 @@ export async function onOrderPaid(tx: Tx, orderId: string, plan: Plan) {
   await tx.update(schema.orders).set({ status: 'payee', paidAt: new Date(), tracking: { ...(o.tracking || {}), steps: [...((o.tracking || {}).steps || []), { st: 'payee', d: new Date().toISOString() }] } }).where(eq(schema.orders.id, o.id));
 
   if (o.kind === 'pro' && o.userId) { await activatePro(tx, o.userId, o.ref, plan); return; }   // certification Distributeur Pro
+  if (o.kind === 'recharge' && o.userId) {                                                         // recharge du solde par paiement en ligne
+    const c = Math.floor(o.totalXaf / RATE_XAF * 100), w = await lockWallet(tx, o.userId);
+    w.cashCents += c; await saveWallet(tx, w);
+    await entry(tx, { userId: o.userId, type: 'recharge', unit: 'usd', amountCents: c, ref: o.ref, orderId: o.id, description: `Recharge du solde · ${fmt(o.totalXaf)} FCFA` });
+    await notify(tx, o.userId, `Recharge ${o.ref} reçue : ${fmt(o.totalXaf)} FCFA ajoutés à votre solde.`);
+    return;
+  }
   for (const it of o.items) await tx.update(schema.products).set({ stock: sql`greatest(${schema.products.stock} - ${it.qty}, 0)` }).where(eq(schema.products.id, it.productId));
   if (!o.affiliateId) return;
 
@@ -181,6 +188,12 @@ export async function reverseOrder(tx: Tx, orderId: string, status: 'annulee' | 
   await tx.update(schema.orders).set({ status }).where(eq(schema.orders.id, o.id));
   if (!wasPaid || o.kind !== 'vente') return;
   for (const it of o.items) await tx.update(schema.products).set({ stock: sql`${schema.products.stock} + ${it.qty}` }).where(eq(schema.products.id, it.productId));
+  if (o.payMethod === 'solde' && o.userId) {                         // achat payé avec le solde : on le recrédite
+    const [d] = await tx.select().from(schema.ledger).where(and(eq(schema.ledger.orderId, o.id), eq(schema.ledger.type, 'achat')));
+    if (d) { const bw = await lockWallet(tx, o.userId); bw.cashCents += -d.amountCents; await saveWallet(tx, bw);
+      await entry(tx, { userId: o.userId, type: 'recharge', unit: 'usd', amountCents: -d.amountCents, ref: o.ref + '-R', orderId: o.id, description: `Commande ${o.ref} ${status === 'remboursee' ? 'remboursée' : 'annulée'} : montant rendu au solde` });
+      await notify(tx, o.userId, `Commande ${o.ref} ${status === 'remboursee' ? 'remboursée' : 'annulée'} : le montant a été rendu à votre solde.`); }
+  }
   const cs = await tx.select().from(schema.commissions).where(and(eq(schema.commissions.orderId, o.id), inArray(schema.commissions.status, ['en_attente', 'disponible'])));
   for (const c of cs) {
     const w = await lockWallet(tx, c.beneficiaryId);
@@ -275,3 +288,21 @@ export async function adjust(adminId: string, userId: string, cents: number, rea
   });
 }
 export { lockWallet };
+
+/* ---------- Achat payé avec le solde disponible ---------- */
+export async function payOrderWithBalance(userId: string, orderId: string) {
+  const plan = await getPlan();
+  return db.transaction(async tx => {
+    const [o] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for('update');
+    if (!o || o.userId !== userId || o.kind !== 'vente') throw new FinanceError('Commande introuvable.');
+    if (o.paidAt) return o.ref;
+    const need = Math.ceil(o.totalXaf / RATE_XAF * 100), w = await lockWallet(tx, userId);
+    if (w.cashCents < need) throw new FinanceError('Solde insuffisant : rechargez votre compte ou choisissez un autre moyen de paiement.');
+    w.cashCents -= need; await saveWallet(tx, w);
+    await entry(tx, { userId, type: 'achat', unit: 'usd', amountCents: -need, ref: o.ref, orderId: o.id, description: `Achat ${o.ref} · ${o.items.map(i => i.name).join(', ').slice(0, 120)}` });
+    await tx.insert(schema.payments).values({ orderId: o.id, provider: 'solde', txRef: `${o.ref}-SOLDE`, providerTxId: `SOLDE:${o.ref}`, amountXaf: o.totalXaf, status: 'reussi', verifiedAt: new Date() });
+    await onOrderPaid(tx, o.id, plan);
+    await audit(userId, 'Commande payée avec le solde', o.ref, { usdCents: need }, '', tx);
+    return o.ref;
+  });
+}

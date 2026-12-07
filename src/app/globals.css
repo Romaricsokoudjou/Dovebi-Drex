@@ -852,3 +852,6 @@ button[disabled].btn{opacity:.5;cursor:not-allowed}
 .act span.act-wd svg{width:24px;height:24px}
 .wd-badge{width:52px;height:52px;display:grid;place-items:center;flex:none}.wd-badge svg{width:28px;height:28px}
 .wd-head{display:flex;align-items:center;gap:12px}
+
+.acts4.acts5{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:600px){.acts4.acts5 .act{font-size:11px}}
+.solde-opt small{display:block;font-weight:400;color:var(--mut)}.topup-q{display:flex;gap:6px;flex-wrap:wrap}.topup-q button{flex:1 1 30%}

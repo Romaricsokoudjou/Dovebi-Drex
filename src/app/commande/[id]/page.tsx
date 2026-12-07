@@ -29,7 +29,7 @@ export default async function Order({ params, searchParams }: { params: Promise<
         o.status === 'en_attente_paiement' ? <form action={retryPaymentAction} className="form"><input type="hidden" name="id" value={o.id} /><div className="notice">Votre commande sera préparée dès la confirmation du paiement en ligne.</div><Submit>Payer {fcfa(o.totalXaf)} maintenant</Submit></form> : null}
       <h3>{paid ? 'Quittance' : 'Récapitulatif'}</h3>
       <table className="specs"><tbody>{o.items.map((i, k) => <tr key={k}><th>{i.name}{Object.keys(i.sel).length ? ` (${Object.values(i.sel).join(', ')})` : ''} x{i.qty}</th><td style={{ textAlign: 'right' }}>{fcfa(i.unitXaf * i.qty)}</td></tr>)}
-        {o.kind === 'pro' ? <tr><th>Certification Distributeur Pro</th><td style={{ textAlign: 'right' }}>{fcfa(o.totalXaf)}</td></tr> : null}
+        {o.kind === 'pro' ? <tr><th>Certification Distributeur Pro</th><td style={{ textAlign: 'right' }}>{fcfa(o.totalXaf)}</td></tr> : o.kind === 'recharge' ? <tr><th>Recharge du solde</th><td style={{ textAlign: 'right' }}>{fcfa(o.totalXaf)}</td></tr> : null}
         <tr><th>Remises</th><td style={{ textAlign: 'right' }}>−{fcfa(o.discountXaf)}</td></tr><tr><th>Livraison ({o.zone || '—'})</th><td style={{ textAlign: 'right' }}>{fcfa(o.shippingXaf)}</td></tr><tr><th>Total</th><td style={{ textAlign: 'right' }}><b>{fcfa(o.totalXaf)}</b></td></tr></tbody></table>
       <p className="mut" style={{ fontSize: 14, margin: 0 }}>{o.buyerName} · {o.buyerEmail} · {o.buyerPhone}<br />{o.address}{o.address ? ', ' : ''}{o.buyerCountry} · Commande du {dTime(o.createdAt)}</p>
       <Link className="btn" href="/rayons">Continuer mes achats</Link></div></div>;

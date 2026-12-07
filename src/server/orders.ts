@@ -43,7 +43,7 @@ export async function createOrder(f: Record<string, string>, user: User | null) 
   const required = ['name', 'email', 'phone', 'whatsapp', 'country', 'address', 'zone', 'provider'];
   if (required.some(k => !f[k])) return { error: 'Renseignez toutes vos coordonnées, dont vos numéros d\'appel et WhatsApp.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) return { error: 'Adresse e-mail invalide.' };
-  if (!PROVIDERS[f.provider]) return { error: 'Choisissez un mode de paiement.' };
+  if (!PROVIDERS[f.provider] && !(f.provider === 'solde' && user)) return { error: 'Choisissez un mode de paiement.' };
   const q = await quote(f.zone, f.promo || '');
   if (!q.L.length) return { error: 'Votre panier est vide.' };
   const aff = await readAffiliate();
@@ -73,6 +73,12 @@ export async function createProOrder(user: User, provider: string) {
   const plan = await getPlan();
   const id = newId(), ref = orderRef();
   await db.insert(schema.orders).values({ id, ref, kind: 'pro', userId: user.id, buyerName: user.name, buyerEmail: user.email, buyerPhone: user.phone, buyerWhatsapp: user.whatsapp, buyerCountry: user.country, items: [], subtotalXaf: plan.partnerFee, totalXaf: plan.partnerFee, payMethod: provider });
+  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
+  return o;
+}
+export async function createTopupOrder(user: User, amountXaf: number, provider: string) {
+  const id = newId(), ref = orderRef();
+  await db.insert(schema.orders).values({ id, ref, kind: 'recharge', userId: user.id, buyerName: user.name, buyerEmail: user.email, buyerPhone: user.phone, buyerWhatsapp: user.whatsapp, buyerCountry: user.country, items: [], subtotalXaf: amountXaf, totalXaf: amountXaf, payMethod: provider });
   const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, id));
   return o;
 }

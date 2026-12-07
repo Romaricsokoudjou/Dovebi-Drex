@@ -22,7 +22,7 @@ export async function initPayment(o: Order): Promise<string> {
   const ret = `${baseUrl()}/api/paiement/retour?tx=${encodeURIComponent(txRef)}`;
   if (provider === 'intouch') return `${baseUrl()}/paiement/mobile/${encodeURIComponent(txRef)}`;   // choix de l'opérateur et du numéro, puis validation sur le téléphone
   if (sandbox()) return `${baseUrl()}/paiement/recette/${encodeURIComponent(txRef)}`;
-  const label = o.kind === 'pro' ? 'Certification Distributeur Pro Dolvebi' : `Commande Dolvebi ${o.ref}`;
+  const label = o.kind === 'pro' ? 'Certification Distributeur Pro Dolvebi' : o.kind === 'recharge' ? `Recharge du solde Dolvebi ${o.ref}` : `Commande Dolvebi ${o.ref}`;
   if (provider === 'flutterwave') {
     const r = await fetch('https://api.flutterwave.com/v3/payments', { method: 'POST', headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ tx_ref: txRef, amount, currency: 'XAF', redirect_url: ret, customer: { email: o.buyerEmail, name: o.buyerName, phonenumber: o.buyerPhone }, customizations: { title: 'Dolvebi', description: label }, meta: { order: o.ref } }) });
@@ -114,6 +114,7 @@ export function stripeSignatureOk(payload: string, header: string) {
 export async function refundAtProvider(orderId: string): Promise<{ ok: boolean; info: string }> {
   const [p] = await db.select().from(schema.payments).where(eq(schema.payments.orderId, orderId)).then(r => r.filter(x => x.status === 'reussi'));
   if (!p) return { ok: false, info: 'aucun paiement en ligne réussi pour cette commande' };
+  if (p.provider === 'solde') return { ok: true, info: 'montant rendu au solde Dolvebi du client' };
   if (sandbox()) return { ok: true, info: 'remboursement simulé (recette)' };
   try {
     if (p.provider === 'stripe') {

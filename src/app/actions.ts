@@ -6,20 +6,20 @@ import { and, eq } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import type * as SchemaT from '@/db/schema';
 import * as auth from '@/server/auth';
-import { createOrder, createProOrder, readAffiliate } from '@/server/orders';
+import { createOrder, createProOrder, createTopupOrder, readAffiliate } from '@/server/orders';
 import { initPayment, confirmPayment, providerReady, sandbox, refundAtProvider } from '@/server/payments';
 import { intouchCollect, callbackToken } from '@/server/intouch';
 import { importStarterCatalog } from '@/server/catalog-seed';
 import { getCampaign } from '@/server/settings';
-import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateDistributor, activatePro, FinanceError } from '@/server/finance';
+import { transferPoints, requestWithdrawal, processWithdrawal, adjust, activateDistributor, activatePro, payOrderWithBalance, FinanceError } from '@/server/finance';
 import { setOrderStatus, releaseNow } from '@/server/admin';
 import { audit } from '@/server/audit';
 import { getSite, getPlan, setSetting } from '@/server/settings';
 import { clean, toCents, clientIp, baseUrl, memberCode, newId, orderRef } from '@/server/util';
 import bcrypt from 'bcryptjs';
 import { limited } from '@/server/rate';
-import { sendEmail, simpleEmail } from '@/server/email';
-import { saveImage, dropLocal, isImageUrl, UploadError } from '@/server/storage';
+import { sendEmail, simpleEmail, receiptEmail } from '@/server/email';
+import { saveImage, importImageUrl, dropLocal, isImageUrl, UploadError } from '@/server/storage';
 import { savePrivate, dropPrivate } from '@/server/private';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_PLAN, PROVIDERS, phoneOf, defaultPointsCents, ZONES, ROOT_CODE, mondayISO, ECHELON_PCT, echelonPrice, isEchelonnable } from '@/lib/shared';
@@ -73,13 +73,21 @@ export async function resetAction(fd: FormData) {
 export async function checkoutAction(fd: FormData) {
   const f = F(fd), user = await auth.currentUser();
   if (!f.cgv) back('/commande', 'e', 'Vous devez accepter les conditions générales de vente.');
-  if (!providerReady(f.provider)) back('/commande', 'e', 'Ce mode de paiement n\'est pas encore disponible. Choisissez-en un autre.');
+  if (f.provider === 'solde' ? !user : !providerReady(f.provider)) back('/commande', 'e', 'Ce mode de paiement n\'est pas encore disponible. Choisissez-en un autre.');
   const phone = phoneOf(f.phone_cc, f.phone_num), whatsapp = phoneOf(f.wa_cc, f.wa_num);
   if (!phone || !whatsapp) back('/commande', 'e', 'Indiquez un numéro d\'appel et un numéro WhatsApp valides, avec le pays.');
   const firstName = auth.capWords(clean(f.firstName, 50)), lastName = auth.capWords(clean(f.lastName, 50));
   const r = await createOrder({ name: `${firstName} ${lastName}`.trim(), whatsapp: whatsapp!, email: clean(f.email, 120), phone: phone!, country: clean(f.country, 60), address: clean(f.address, 200), zone: clean(f.zone, 40), note: clean(f.note, 800), provider: f.provider, promo: clean(f.promo, 30), ref: clean(f.ref, 8) }, user);
   if (r.error || !r.order) back('/commande', 'e', r.error || 'Commande impossible.');
   if (r.order!.payMethod === 'tranches') redirect(`/commande/${r.order!.id}`);
+  if (r.order!.payMethod === 'solde') {
+    let ok = '';
+    try { await payOrderWithBalance(user!.id, r.order!.id); ok = 'Commande payée avec votre solde. Votre quittance vous a été envoyée par e-mail.'; }
+    catch (e) { redirect(`/commande/${r.order!.id}?e=${encodeURIComponent(e instanceof FinanceError ? e.message : 'Paiement avec le solde impossible pour le moment.')}`); }
+    const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, r.order!.id));
+    await sendEmail(o.buyerEmail, `Quittance Dolvebi — ${o.ref}`, receiptEmail({ ...o, payMethod: 'Solde Dolvebi' }, true));
+    redirect(`/commande/${o.id}?ok=${encodeURIComponent(ok)}`);
+  }
   let url = '';
   try { url = await initPayment(r.order!); } catch (e) { console.error(e); redirect(`/commande/${r.order!.id}?e=${encodeURIComponent('Le prestataire de paiement ne répond pas. Réessayez depuis cette page.')}`); }
   redirect(url);
@@ -218,6 +226,19 @@ export async function proAction(fd: FormData) {
   try { url = await initPayment(o); } catch { back(back_, 'e', 'Le prestataire de paiement ne répond pas.'); }
   redirect(url);
 }
+export async function topupAction(fd: FormData) {
+  const u = await member(), f = F(fd), back_ = '/espace/recharge';
+  const amount = Math.round(Number(String(f.amount || '').replace(/[\s.,]/g, '')));
+  if (!(amount >= 1000)) back(back_, 'e', 'Montant minimum : 1 000 FCFA.');
+  if (amount > 5_000_000) back(back_, 'e', 'Montant maximum par recharge : 5 000 000 FCFA.');
+  const prov = PROVIDERS[f.provider] && providerReady(f.provider) ? f.provider : '';
+  if (!prov) back(back_, 'e', 'Choisissez un moyen de paiement disponible.');
+  if (await limited('topup:' + u.id, 10, 3600)) back(back_, 'e', 'Trop de demandes de recharge. Réessayez dans une heure.');
+  const o = await createTopupOrder(u, amount, prov); let url = '';
+  await audit(u.id, 'Recharge demandée', o.ref, { amount, provider: prov });
+  try { url = await initPayment(o); } catch { back(back_, 'e', 'Le prestataire de paiement ne répond pas. Réessayez.'); }
+  redirect(url);
+}
 export async function linkAction(fd: FormData) {
   const u = await member(), pid = Number(F(fd).product);
   const [p] = await db.select().from(schema.products).where(eq(schema.products.id, pid)); if (!p) back('/espace/liens', 'e', 'Produit introuvable.');
@@ -322,6 +343,9 @@ export async function productAction(fd: FormData) {
   const variants = (f.variants || '').split('\n').map(l => { const i = l.indexOf(':'); if (i < 0) return null; return { k: l.slice(0, i).trim(), o: l.slice(i + 1).split('|').map(o => { const out = /\[(épuisé|epuise|rupture)\]/i.test(o), t = o.replace(/\[(épuisé|epuise|rupture)\]/ig, '').trim(), mm = t.match(/^(.*?)\s*\(([+-]?\d+)\)$/), r = (mm ? [mm[1], Number(mm[2])] : [t, 0]) as [string, number] | [string, number, number]; if (out) (r as unknown as number[]).push(0); return r; }).filter(o => o[0]) }; }).filter(Boolean) as SchemaT.Variant[];
   const zones = fd.getAll('zones').map(String).filter(z => z in ZONES);
   const images = (f.images || '').split('\n').map(s => s.trim()).filter(isImageUrl);
+  for (let i = 0; i < images.length; i++) if (/^https:\/\//.test(images[i]) && !/res\.cloudinary\.com/.test(images[i])) {   // lien externe : la photo est copiée chez Dolvebi
+    try { images[i] = await importImageUrl(images[i], { owner: u.id, folder: 'produits', size: 1200 }); } catch { /* lien conservé tel quel */ }
+  }
   for (const file of fd.getAll('photos')) {
     if (!(file instanceof File) || !file.size || images.length >= 8) continue;
     try { images.push(await saveImage(file, { owner: u.id, folder: 'produits', size: 1200 })); } catch (e) { back(`/admin/produits/${id || 'nouveau'}`, 'e', e instanceof UploadError ? e.message : 'Envoi d\'une photo impossible.'); }

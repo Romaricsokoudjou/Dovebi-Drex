@@ -80,3 +80,22 @@ test('cycle complet : points, réseau Pro, livraison, clôture, transfert, retra
   await db.transaction(tx => onOrderPaid(tx, 'o2', plan));
   assert.equal((await W('S')).pendingCents, 0);
 });
+
+test('recharge du solde puis achat payé avec le solde, remboursement rendu au solde', async () => {
+  const { payOrderWithBalance } = await import('../src/server/finance');
+  await user('T', 'DRETTTTT', null, 'dist');
+  const base = { userId: 'T', buyerName: 'T', buyerEmail: 't@x.com', buyerPhone: '1', buyerCountry: 'CM', payMethod: 'cinetpay' };
+  await db.insert(schema.orders).values({ ...base, id: 'r1', ref: 'DVT-r1', kind: 'recharge', items: [], subtotalXaf: 55000, totalXaf: 55000 });
+  await db.transaction(tx => onOrderPaid(tx, 'r1', DEFAULT_PLAN));
+  await db.transaction(tx => onOrderPaid(tx, 'r1', DEFAULT_PLAN));      // pas de double crédit
+  assert.equal((await W('T')).cashCents, 10000);                          // 55 000 F = 100 $
+  const [p] = await db.select().from(schema.products).limit(1);
+  await db.insert(schema.orders).values({ ...base, id: 'b1', ref: 'DVT-b1', payMethod: 'solde', subtotalXaf: 27500, totalXaf: 27500, items: [{ productId: p.id, slug: p.slug, name: p.name, sel: {}, qty: 1, unitXaf: 27500, costXaf: 1, pointsCents: 0 }] });
+  await payOrderWithBalance('T', 'b1');
+  assert.equal((await W('T')).cashCents, 5000);
+  assert.ok((await db.select().from(schema.orders).where(eq(schema.orders.id, 'b1')))[0].paidAt);
+  await db.insert(schema.orders).values({ ...base, id: 'b2', ref: 'DVT-b2', payMethod: 'solde', subtotalXaf: 550000, totalXaf: 550000, items: [] });
+  await assert.rejects(() => payOrderWithBalance('T', 'b2'), FinanceError);  // solde insuffisant
+  await db.transaction(tx => reverseOrder(tx, 'b1', 'remboursee'));
+  assert.equal((await W('T')).cashCents, 10000);
+});

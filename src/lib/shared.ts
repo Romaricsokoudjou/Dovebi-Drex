@@ -58,7 +58,7 @@ export const swatchOf = (n: string) => SWATCH[n] || (Object.entries(SWATCH).sort
 export const isColorGroup = (k: string) => /^(couleur|coloris|teinte)/i.test(k);
 export const variantOrder = (k: string) => isColorGroup(k) ? 0 : /^mod[eè]le/i.test(k) ? 1 : /^(capacit|stockage|m[ée]moire)/i.test(k) ? 2 : 3;
 export const PROVIDERS: Record<string, string> = { cinetpay: 'CinetPay — mobile money et carte bancaire', intouch: 'Orange Money ou MTN MoMo (Cameroun)', flutterwave: 'Flutterwave — carte, mobile money, virement', stripe: 'Stripe — carte bancaire internationale' };
-export const PAY_LABEL = (k: string) => k === 'tranches' ? 'Paiement échelonné (après validation)' : PROVIDERS[k] || k;
+export const PAY_LABEL = (k: string) => k === 'tranches' ? 'Paiement échelonné (après validation)' : k === 'solde' ? 'Solde Dolvebi' : PROVIDERS[k] || k;
 /* Paiement échelonné : réservé aux iPhone, sur demande validée par le super administrateur ; +40 % sur le prix. */
 export const ECHELON_PCT = 40;
 export const isEchelonnable = (p: { name: string; brand?: string }) => /\biphone\b/i.test(p.name);

@@ -14,4 +14,4 @@ export async function me() {
   return { u, w: wallet, plan, site, stats, cur, local, partner, pro, week: weekCents(wallet) };
 }
 export const ledgerOf = (id: string, n = 200) => db.select().from(schema.ledger).where(eq(schema.ledger.userId, id)).orderBy(desc(schema.ledger.id)).limit(n);
-export const LABEL: Record<string, string> = { commission: 'Vente', commission_reseau: 'Réseau', liberation: 'Points validés', annulation: 'Annulation', cloture: 'Clôture hebdomadaire', conversion: 'Conversion', transfert_envoye: 'Transfert envoyé', transfert_recu: 'Transfert reçu', retrait: 'Retrait', retrait_annule: 'Retrait annulé', prime_parrainage: 'Prime de parrainage', ajustement: 'Ajustement' };
+export const LABEL: Record<string, string> = { commission: 'Vente', commission_reseau: 'Réseau', liberation: 'Points validés', annulation: 'Annulation', cloture: 'Clôture hebdomadaire', conversion: 'Conversion', transfert_envoye: 'Transfert envoyé', transfert_recu: 'Transfert reçu', retrait: 'Retrait', retrait_annule: 'Retrait annulé', prime_parrainage: 'Prime de parrainage', ajustement: 'Ajustement', recharge: 'Recharge du solde', achat: 'Achat payé avec le solde' };

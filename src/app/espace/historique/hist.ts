@@ -1,6 +1,6 @@
 import { and, eq, gte, ilike, inArray, lt, or } from 'drizzle-orm';
 import { schema } from '@/db';
-export const KINDS: Record<string, [string, string[]]> = { ventes: ['Ventes', ['commission', 'liberation']], reseau: ['Réseau', ['commission_reseau', 'prime_parrainage']], clotures: ['Clôtures', ['cloture']], transferts: ['Transferts', ['transfert_envoye', 'transfert_recu']], retraits: ['Retraits', ['retrait', 'retrait_annule']], autres: ['Autres', ['annulation', 'ajustement', 'conversion']] };
+export const KINDS: Record<string, [string, string[]]> = { ventes: ['Ventes', ['commission', 'liberation']], reseau: ['Réseau', ['commission_reseau', 'prime_parrainage']], clotures: ['Clôtures', ['cloture']], transferts: ['Transferts', ['transfert_envoye', 'transfert_recu']], retraits: ['Retraits', ['retrait', 'retrait_annule']], solde: ['Recharges et achats', ['recharge', 'achat']], autres: ['Autres', ['annulation', 'ajustement', 'conversion']] };
 export function histWhere(id: string, sp: { t?: string; q?: string; m?: string }) {
   const c = [eq(schema.ledger.userId, id)];
   if (sp.t && KINDS[sp.t]) c.push(inArray(schema.ledger.type, KINDS[sp.t][1]));
